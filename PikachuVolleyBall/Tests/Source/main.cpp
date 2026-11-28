@@ -64,6 +64,8 @@ struct GameClientTestAccess
 {
     static auto Scores(const GameClient& client) { return client.scores_; }
     static auto EffectDevices(const GameClient& client) { return client.effectDevices_; }
+    static HWAVEOUT BgmOutput(const GameClient& client) { return client.bgmOutput_; }
+    static DWORD BgmLength(const GameClient& client) { return client.bgmBuffer_.dwBufferLength; }
 
     static COLORREF Pixel(const GameClient& client, int x, int y)
     {
@@ -2183,12 +2185,34 @@ void GameClientSoundTest()
 {
     HiddenChatPlayer player;
     Listener listener;
-    Check(player.client.ConnectAndJoin(L"127.0.0.1", L"28", L"sound", listener.port) == JoinRequestResult::Sent,
-        "join through the real network client before receiving audio events");
     Socket peer;
-    peer.value = listener.Accept();
+    const auto bgmOutput = [&] { return GameClientTestAccess::BgmOutput(player.client); };
     const auto send = [&](const auto& packet) {
         SendBytes(peer.value, reinterpret_cast<const char*>(&packet), sizeof(packet));
+    };
+    const auto join = [&] {
+        Check(player.client.ConnectAndJoin(L"127.0.0.1", L"28", L"sound", listener.port) == JoinRequestResult::Sent,
+            "join through the real network client before receiving audio events");
+        peer.value = listener.Accept();
+        JoinResultPacket reply;
+        reply.result = JoinResult::Matched;
+        reply.myIndex = 0;
+        send(reply);
+        Check(player.Receive(PacketType::JOIN_RESULT) == NetEventResult::Matched &&
+            !bgmOutput(), "the waiting room stays silent");
+    };
+    const auto startStage = [&](std::uint8_t stage) {
+        GameStartPacket start;
+        start.stage = stage;
+        send(start);
+        Check(player.Receive(PacketType::GAME_START) == NetEventResult::GameStarted &&
+            bgmOutput(), "Windows opens the stage BGM output");
+        WaitUntil([&] {
+            MMTIME position{};
+            position.wType = TIME_BYTES;
+            return waveOutGetPosition(bgmOutput(), &position, sizeof(position)) == MMSYSERR_NOERROR &&
+                position.wType == TIME_BYTES && position.u.cb > 0;
+        }, "stage BGM actually advances on the waveform output");
     };
     const auto sendEffect = [&](EventKind kind, std::uint8_t who) {
         EventPacket event;
@@ -2198,14 +2222,10 @@ void GameClientSoundTest()
         return player.Receive(PacketType::EVENT);
     };
 
-    JoinResultPacket reply;
-    reply.result = JoinResult::Matched;
-    reply.myIndex = 0;
-    send(reply);
-    Check(player.Receive(PacketType::JOIN_RESULT) == NetEventResult::Matched, "enter the waiting room");
+    join();
     Check(sendEffect(EventKind::Jump, 0) == NetEventResult::Ignored, "waiting rooms ignore match sounds");
-    send(GameStartPacket{});
-    Check(player.Receive(PacketType::GAME_START) == NetEventResult::GameStarted, "enter the online match");
+    startStage(1);
+    const DWORD firstTrackLength = GameClientTestAccess::BgmLength(player.client);
     Check(sendEffect(static_cast<EventKind>(255), 0) == NetEventResult::Ignored &&
         sendEffect(EventKind::Hit, NO_PLAYER) == NetEventResult::Ignored, "invalid event IDs and players do not play audio");
 
@@ -2230,8 +2250,13 @@ void GameClientSoundTest()
     send(ended);
     Check(player.Receive(PacketType::STAGE_OVER) == NetEventResult::StageEnded &&
         sendEffect(EventKind::Hit, 0) == NetEventResult::Ignored, "ignore match sounds during the stage result");
+    Check(!bgmOutput(), "the stage result stops BGM");
+    startStage(2);
+    Check(GameClientTestAccess::BgmLength(player.client) != firstTrackLength, "stage two uses a different track");
     const auto openDevices = GameClientTestAccess::EffectDevices(player.client);
     player.client.Disconnect();
+    Check(!bgmOutput(), "leaving stops stage two BGM");
+    closesocket(std::exchange(peer.value, INVALID_SOCKET));
     for (const UINT device : openDevices)
     {
         MCI_STATUS_PARMS status{};
@@ -2239,7 +2264,27 @@ void GameClientSoundTest()
         Check(device != 0 && mciSendCommandW(device, MCI_STATUS, MCI_STATUS_ITEM | MCI_WAIT,
             reinterpret_cast<DWORD_PTR>(&status)) == MCIERR_INVALID_DEVICE_ID, "leaving closes all five audio devices");
     }
+
+    join();
+    startStage(1);
+    GameOverPacket result;
+    result.reason = GameOverReason::Quit;
+    result.winner = 0;
+    send(result);
+    player.Receive(PacketType::GAME_OVER);
+    Check(!bgmOutput(), "a forfeit ends BGM even without a stage result");
+    player.client.Disconnect();
+    closesocket(std::exchange(peer.value, INVALID_SOCKET));
+
+    join();
+    startStage(1);
+    Check(player.client.StartRendering(player.window), "start the online timer before server shutdown");
+    Check(shutdown(peer.value, SD_BOTH) == 0, "simulate the server closing the connection");
+    WaitUntil([&] { return !player.client.IsConnected(); }, "the receive thread sees the closed connection");
+    Check(!player.client.OnTimer() && !bgmOutput(),
+        "the online timer stops BGM after losing the connection");
     std::cout << "PASS: TCP event audio, simultaneous playback, repeated effects and cleanup\n";
+    std::cout << "PASS: TCP stage BGM start, switch, result, leave, forfeit and connection loss\n";
 }
 
 void ChatPanelLayoutTest()

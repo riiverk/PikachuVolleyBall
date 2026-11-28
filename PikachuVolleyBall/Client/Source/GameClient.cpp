@@ -3,7 +3,6 @@
 #include <cstring>
 #include <limits>
 #include <cwctype>
-#include <mmsystem.h>
 
 #pragma comment(lib, "winmm.lib")
 
@@ -19,10 +18,42 @@ bool DecodeText(const char* text, int capacity, std::wstring& out)
     out.resize(count);
     return MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text, length, out.data(), count) == count;
 }
+
+bool ReadBgmWave(wchar_t* path, WAVEFORMATEX& format, std::vector<char>& samples)
+{
+    const HMMIO file = mmioOpenW(path, nullptr, MMIO_READ | MMIO_ALLOCBUF);
+    if (!file) return false;
+    const bool loaded = [&] {
+        MMCKINFO wave{};
+        wave.fccType = mmioFOURCC('W', 'A', 'V', 'E');
+        if (mmioDescend(file, &wave, nullptr, MMIO_FINDRIFF) != MMSYSERR_NOERROR)
+            return false;
+        MMCKINFO fmt{};
+        fmt.ckid = mmioFOURCC('f', 'm', 't', ' ');
+        constexpr LONG pcmSize = sizeof(PCMWAVEFORMAT);
+        if (mmioDescend(file, &fmt, &wave, MMIO_FINDCHUNK) != MMSYSERR_NOERROR ||
+            fmt.cksize < pcmSize || mmioRead(file, reinterpret_cast<char*>(&format), pcmSize) != pcmSize ||
+            format.wFormatTag != WAVE_FORMAT_PCM || format.nBlockAlign == 0 ||
+            mmioAscend(file, &fmt, 0) != MMSYSERR_NOERROR)
+            return false;
+        MMCKINFO data{};
+        data.ckid = mmioFOURCC('d', 'a', 't', 'a');
+        if (mmioDescend(file, &data, &wave, MMIO_FINDCHUNK) != MMSYSERR_NOERROR ||
+            data.cksize == 0 || data.cksize > static_cast<DWORD>(std::numeric_limits<LONG>::max()) ||
+            data.cksize % format.nBlockAlign != 0)
+            return false;
+        samples.resize(data.cksize);
+        const LONG size = static_cast<LONG>(data.cksize);
+        return mmioRead(file, samples.data(), size) == size;
+    }();
+    mmioClose(file, 0);
+    return loaded;
+}
 }
 
 GameClient::~GameClient()
 {
+    StopBgm();
     CloseEffects();
     StopRendering();
 }
@@ -66,6 +97,7 @@ JoinRequestResult GameClient::ConnectAndJoin(const wchar_t* address, const wchar
 
 void GameClient::Disconnect()
 {
+    StopBgm();
     StopRendering();
     ReleaseInput();
     network_.Disconnect();
@@ -85,6 +117,7 @@ void GameClient::ChangeScene(Scene scene)
 {
     if (scene_ == scene) return;
 
+    if (scene != Scene::Playing) StopBgm();
     readyKeyDown_ = scene == Scene::StageOver && (input_.GetKeys() & ACTION) != 0;
     if (scene != Scene::Playing && scene != Scene::StageOver)
     {
@@ -220,6 +253,7 @@ NetEventResult GameClient::OnNetEvent(WPARAM type, LPARAM pkt)
             if (DecodeText(start.nick[i], MAX_NICK, nickname)) nicknames_[i] = std::move(nickname);
         }
         ChangeScene(Scene::Playing);
+        StartBgm();
         return NetEventResult::GameStarted;
     }
     case static_cast<WPARAM>(PacketType::STAGE_OVER):
@@ -242,11 +276,14 @@ NetEventResult GameClient::OnNetEvent(WPARAM type, LPARAM pkt)
     }
     case static_cast<WPARAM>(PacketType::GAME_OVER):
     {
-        // Keep stage readiness safe if the peer leaves. The final result scene is separate.
-        if (scene_ != Scene::StageOver) break;
+        if (scene_ != Scene::Playing && scene_ != Scene::StageOver) break;
         GameOverPacket result;
         std::memcpy(&result, data, sizeof(result));
-        if (result.reason != GameOverReason::Quit || result.winner >= GameConst::PlayerCount) break;
+        if (result.winner >= GameConst::PlayerCount ||
+            (result.reason != GameOverReason::Normal && result.reason != GameOverReason::Quit)) break;
+        StopBgm();
+        // Keep stage readiness safe if the peer leaves. The final result scene is separate.
+        if (scene_ != Scene::StageOver || result.reason != GameOverReason::Quit) break;
         stageResult_.ended = true;
         stageResult_.ready = false;
         return NetEventResult::StageEnded;
@@ -290,6 +327,46 @@ NetEventResult GameClient::OnNetEvent(WPARAM type, LPARAM pkt)
     }
     }
     return NetEventResult::Ignored;
+}
+
+void GameClient::StartBgm()
+{
+    StopBgm();
+    if (!network_.IsConnected()) return;
+    wchar_t stageOne[] = L"Resources\\sounds\\bgm.wav";
+    wchar_t stageTwo[] = L"Resources\\sounds\\Stage2_Bgm.wav";
+    WAVEFORMATEX format{};
+    if (!ReadBgmWave(stage_ == 1 ? stageOne : stageTwo, format, bgmSamples_) ||
+        waveOutOpen(&bgmOutput_, WAVE_MAPPER, &format, 0, 0, CALLBACK_NULL) != MMSYSERR_NOERROR)
+    {
+        StopBgm();
+        return;
+    }
+
+    bgmBuffer_.lpData = bgmSamples_.data();
+    bgmBuffer_.dwBufferLength = static_cast<DWORD>(bgmSamples_.size());
+    if (waveOutPrepareHeader(bgmOutput_, &bgmBuffer_, sizeof(bgmBuffer_)) == MMSYSERR_NOERROR)
+    {
+        bgmBuffer_.dwFlags |= WHDR_BEGINLOOP | WHDR_ENDLOOP;
+        bgmBuffer_.dwLoops = MAXDWORD;
+        if (waveOutWrite(bgmOutput_, &bgmBuffer_, sizeof(bgmBuffer_)) == MMSYSERR_NOERROR)
+            return;
+    }
+    StopBgm();
+}
+
+void GameClient::StopBgm()
+{
+    if (bgmOutput_)
+    {
+        waveOutReset(bgmOutput_);
+        if ((bgmBuffer_.dwFlags & WHDR_PREPARED) != 0)
+            waveOutUnprepareHeader(bgmOutput_, &bgmBuffer_, sizeof(bgmBuffer_));
+        waveOutClose(bgmOutput_);
+        bgmOutput_ = nullptr;
+    }
+    bgmBuffer_ = {};
+    if (!bgmSamples_.empty()) std::vector<char>{}.swap(bgmSamples_);
 }
 
 bool GameClient::PlayEffect(EventKind kind)
@@ -359,7 +436,12 @@ void GameClient::StopRendering()
 
 bool GameClient::OnTimer()
 {
-    if (!renderWindow_ || (scene_ != Scene::Playing && scene_ != Scene::StageOver) || !network_.IsConnected()) return false;
+    if (!network_.IsConnected())
+    {
+        StopBgm();
+        return false;
+    }
+    if (!renderWindow_ || (scene_ != Scene::Playing && scene_ != Scene::StageOver)) return false;
     GameStatePacket state;
     if (scene_ == Scene::StageOver) state = stageState_;
     else if (!network_.GetLatestState(state)) return false;

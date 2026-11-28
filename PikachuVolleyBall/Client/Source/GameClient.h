@@ -6,6 +6,8 @@
 #include <array>
 #include <deque>
 #include <string>
+#include <vector>
+#include <mmsystem.h>
 
 enum class Scene { Connect, Waiting, Playing, StageOver, Result };
 enum class JoinRequestResult { Sent, InvalidAddress, InvalidRoom, InvalidNickname, ConnectionFailed, SendFailed };
@@ -40,6 +42,8 @@ public:
     Scene GetScene() const { return scene_; }
 private:
     friend struct GameClientTestAccess;
+    void StartBgm();
+    void StopBgm();
     bool PlayEffect(EventKind kind);
     void CloseEffects();
 
@@ -60,4 +64,7 @@ private:
     std::array<std::wstring, GameConst::PlayerCount> nicknames_;
     std::deque<std::wstring> chatHistory_;
     std::array<UINT, 5> effectDevices_{};
+    HWAVEOUT bgmOutput_ = nullptr;
+    WAVEHDR bgmBuffer_{};
+    std::vector<char> bgmSamples_;
 };
