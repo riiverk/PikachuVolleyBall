@@ -3,6 +3,7 @@
 #include "InputManager.h"
 #include "Renderer.h"
 #include "StageOverScreen.h"
+#include "FinalResultScreen.h"
 #include <array>
 #include <deque>
 #include <string>
@@ -11,7 +12,7 @@
 
 enum class Scene { Connect, Waiting, Playing, StageOver, Result };
 enum class JoinRequestResult { Sent, InvalidAddress, InvalidRoom, InvalidNickname, ConnectionFailed, SendFailed };
-enum class NetEventResult { Ignored, Waiting, Matched, RoomFull, JoinRejected, GameStarted, ScoreUpdated, ChatReceived, StageEnded, EffectPlayed };
+enum class NetEventResult { Ignored, Waiting, Matched, RoomFull, JoinRejected, GameStarted, ScoreUpdated, ChatReceived, StageEnded, GameEnded, EffectPlayed };
 enum class ChatSendResult { Sent, Empty, TooLong, InvalidText, NotInRoom, SendFailed };
 
 class GameClient
@@ -28,6 +29,7 @@ public:
     void OnKey(UINT msg, WPARAM key);
     bool RequestNextStage();
     const StageResult& GetStageResult() const { return stageResult_; }
+    const FinalResult& GetFinalResult() const { return finalResult_; }
     void ReleaseInput();
     bool BeginChat();
     void EndChat() { chatting_ = false; }
@@ -55,6 +57,7 @@ private:
     HWND renderWindow_ = nullptr;
     std::uint8_t playerIndex_ = NO_PLAYER, stage_ = 0;
     StageResult stageResult_;
+    FinalResult finalResult_;
     GameStatePacket stageState_{};
     bool readyKeyDown_ = false;
     Phase renderedPhase_ = Phase::Ready;

@@ -15,6 +15,8 @@
 #include <cmath>
 #include <cstring>
 #include <functional>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -57,6 +59,38 @@ struct RendererTestAccess
     static COLORREF Pixel(const Renderer& renderer, int x, int y)
     {
         return GetPixel(renderer.backBufferDC_, x, y);
+    }
+    // Optional offscreen evidence; never reads the desktop or displays a window.
+    static bool SaveFinalFrame(Renderer& renderer, const FinalResultScreen& screen, const std::filesystem::path& path)
+    {
+        DRAWITEMSTRUCT button{};
+        button.CtlID = FinalResultScreen::LeaveButton;
+        button.hDC = renderer.backBufferDC_;
+        button.rcItem = FinalResultLayout::Leave;
+        screen.PaintButton(button);
+        BITMAPINFO info{};
+        info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        info.bmiHeader.biWidth = GameConst::WindowWidth;
+        info.bmiHeader.biHeight = -GameConst::WindowHeight;
+        info.bmiHeader.biPlanes = 1;
+        info.bmiHeader.biBitCount = 32;
+        info.bmiHeader.biCompression = BI_RGB;
+        std::vector<char> pixels(GameConst::WindowWidth * GameConst::WindowHeight * 4);
+        GdiFlush();
+        SelectObject(renderer.backBufferDC_, renderer.originalBackBuffer_);
+        const int rows = GetDIBits(renderer.backBufferDC_, renderer.backBuffer_, 0, GameConst::WindowHeight,
+            pixels.data(), &info, DIB_RGB_COLORS);
+        SelectObject(renderer.backBufferDC_, renderer.backBuffer_);
+        if (rows != GameConst::WindowHeight) return false;
+        BITMAPFILEHEADER header{};
+        header.bfType = 0x4d42;
+        header.bfOffBits = sizeof(header) + sizeof(BITMAPINFOHEADER);
+        header.bfSize = header.bfOffBits + static_cast<DWORD>(pixels.size());
+        std::ofstream file(path, std::ios::binary);
+        file.write(reinterpret_cast<const char*>(&header), sizeof(header));
+        file.write(reinterpret_cast<const char*>(&info.bmiHeader), sizeof(BITMAPINFOHEADER));
+        file.write(pixels.data(), pixels.size());
+        return file.good();
     }
 };
 
@@ -720,6 +754,75 @@ void RendererFrameTest()
         "clear old digits when a score shrinks and keep the score visible at stage end");
     DestroyWindow(window);
     std::cout << "PASS: renderer draws the court, player poses, five rotating ball frames and score sprites\n";
+}
+
+void FinalResultRenderTest()
+{
+    const HWND window = CreateWindowExW(0, L"STATIC", nullptr, WS_POPUP | WS_CLIPCHILDREN,
+        0, 0, 1160, 1006, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    Check(window != nullptr, "create an invisible final-result render target");
+    Renderer renderer;
+    FinalResultScreen screen;
+    Check(renderer.Initialize(window) && screen.Create(window, GetModuleHandleW(nullptr)), "create final-result resources");
+    GameStatePacket state;
+    state.phase = Phase::GameOver;
+    state.p[0].frame = 2; state.p[1].frame = 3;
+    renderer.Render(state);
+    const COLORREF sky = RendererTestAccess::Pixel(renderer, 10, 10);
+    const COLORREF ground = RendererTestAccess::Pixel(renderer, 1150, 810);
+    FinalResult result{2, 0, 0, {5, 3}, {L"김경준", L"플레이어 2"}, GameOverReason::Normal};
+    const auto pixels = [&](int x, int y, int w, int h)
+    {
+        std::vector<COLORREF> values;
+        for (int dy = 0; dy < h; dy += 3)
+            for (int dx = 0; dx < w; dx += 3)
+                values.push_back(RendererTestAccess::Pixel(renderer, x + dx, y + dy));
+        return values;
+    };
+    wchar_t previewDirectory[32768]{};
+    const DWORD pathLength = GetEnvironmentVariableW(L"PIKACHU_RESULT_PREVIEW_DIR", previewDirectory, ARRAYSIZE(previewDirectory));
+    const auto save = [&](const wchar_t* name)
+    {
+        if (pathLength > 0 && pathLength < ARRAYSIZE(previewDirectory))
+            Check(RendererTestAccess::SaveFinalFrame(renderer, screen, std::filesystem::path(previewDirectory) / name),
+                "save the actual GDI result buffer for offscreen visual inspection");
+    };
+    renderer.Render(state, {}, GameConst::ChatPanelHeight, nullptr, &result);
+    Check(RendererTestAccess::Pixel(renderer, 10, 10) == sky && RendererTestAccess::Pixel(renderer, 1150, 810) == ground,
+        "the final screen preserves the original court without a dark overlay");
+    Check(RendererTestAccess::Pixel(renderer, 455, 345) == RGB(255, 251, 220), "the final score panel renders");
+    const auto winnerTitle = pixels(300, 72, 560, 148);
+    const auto winnerScore = pixels(478, 412, 70, 70);
+    const auto loserScore = pixels(612, 412, 70, 70);
+    save(L"result-winner.bmp");
+    result.myIndex = 1;
+    renderer.Render(state, {}, GameConst::ChatPanelHeight, nullptr, &result);
+    Check(pixels(300, 72, 560, 148) != winnerTitle, "WINNER and LOSER have distinct rendered titles");
+    Check(pixels(478, 412, 70, 70) == loserScore && pixels(612, 412, 70, 70) == winnerScore,
+        "a player assigned index 1 sees their own score on the left");
+    save(L"result-loser.bmp");
+    result.myIndex = 0; result.stage = 1; result.reason = GameOverReason::Quit; result.scores = {2, 4};
+    renderer.Render(state, {}, GameConst::ChatPanelHeight, nullptr, &result);
+    save(L"result-forfeit.bmp");
+    screen.Show();
+    Check((GetWindowLongPtrW(GetDlgItem(window, FinalResultScreen::LeaveButton), GWL_STYLE) & WS_VISIBLE) != 0,
+        "the final result has a native, keyboard-accessible leave button");
+    for (const auto size : {std::pair{1160, 830}, std::pair{446, 692}})
+    {
+        MoveWindow(window, 0, 0, size.first, size.second, FALSE);
+        screen.Layout();
+        RECT button{}, client{};
+        GetWindowRect(GetDlgItem(window, FinalResultScreen::LeaveButton), &button);
+        GetClientRect(window, &client);
+        MapWindowPoints(nullptr, window, reinterpret_cast<POINT*>(&button), 2);
+        Check(button.left >= 0 && button.right <= client.right && button.bottom <= client.bottom - GameConst::ChatPanelHeight &&
+            button.bottom > button.top && button.right > button.left, "final leave button fits above chat at normal and minimum sizes");
+    }
+    screen.Hide();
+    Check(!(GetWindowLongPtrW(GetDlgItem(window, FinalResultScreen::LeaveButton), GWL_STYLE) & WS_VISIBLE),
+        "leaving the result hides its controls");
+    screen.Destroy(); renderer.Shutdown(); DestroyWindow(window);
+    std::cout << "PASS: classic final-result GDI rendering, local score order, winner/loser titles and native button layout\n";
 }
 
 void InputManagerTest()
@@ -2487,7 +2590,8 @@ void GameClientStageScreenTest()
     Check(player.Receive(PacketType::STAGE_OVER) == NetEventResult::StageEnded, "start another stage-result session");
     GameOverPacket quit; quit.reason = GameOverReason::Quit; quit.winner = 0;
     SendBytes(retry.value, reinterpret_cast<const char*>(&quit), sizeof(quit));
-    Check(player.Receive(PacketType::GAME_OVER) == NetEventResult::StageEnded && !player.client.GetStageResult().CanContinue() &&
+    Check(player.Receive(PacketType::GAME_OVER) == NetEventResult::GameEnded && player.client.GetScene() == Scene::Result &&
+        !player.client.GetStageResult().CanContinue() &&
         !player.client.RequestNextStage(), "an opponent departure cancels next-stage readiness");
     SendBytes(retry.value, reinterpret_cast<const char*>(&next), sizeof(next));
     Check(player.Receive(PacketType::GAME_START) == NetEventResult::Ignored, "a departed room cannot resume another stage");
@@ -2495,6 +2599,99 @@ void GameClientStageScreenTest()
     ExpectClientLeave(retry.value);
     screen.Destroy();
     std::cout << "PASS: stage-result overlay, score/name preservation, Z/button readiness, debounce, final stage and peer departure\n";
+}
+
+void GameClientFinalResultTest()
+{
+    HiddenChatPlayer player;
+    Listener listener;
+    for (const std::uint8_t local : {0, 1})
+        for (const GameOverReason reason : {GameOverReason::Normal, GameOverReason::Quit})
+            for (const std::uint8_t winner : {0, 1})
+            {
+                Check(player.client.ConnectAndJoin(L"127.0.0.1", L"28", L"경준", listener.port) == JoinRequestResult::Sent,
+                    "join for a final-result TCP scenario");
+                Socket peer; peer.value = listener.Accept();
+                const DWORD timeout = 2000;
+                setsockopt(peer.value, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof(timeout));
+                JoinRoomPacket join;
+                Check(recvn(peer.value, reinterpret_cast<char*>(&join), sizeof(join)) == sizeof(join), "consume the final-result join");
+                const auto send = [&](const auto& packet)
+                {
+                    SendBytes(peer.value, reinterpret_cast<const char*>(&packet), sizeof(packet));
+                };
+                JoinResultPacket reply; reply.result = JoinResult::Matched; reply.myIndex = local;
+                GameStartPacket start; std::memcpy(start.nick[0], "red", 4); std::memcpy(start.nick[1], "blue", 5);
+                send(reply); send(start);
+                Check(player.Receive(PacketType::JOIN_RESULT) == NetEventResult::Matched &&
+                    player.Receive(PacketType::GAME_START) == NetEventResult::GameStarted && player.client.StartRendering(player.window),
+                    "start a result scenario with a renderer but no state snapshot");
+                GameOverPacket over; over.winner = winner;
+                send(over);
+                Check(player.Receive(PacketType::GAME_OVER) == NetEventResult::Ignored && player.client.GetScene() == Scene::Playing,
+                    "normal GAME_OVER cannot end stage one prematurely");
+                StageOverPacket ended; ended.winner = winner;
+                if (reason == GameOverReason::Normal)
+                {
+                    send(ended);
+                    Check(player.Receive(PacketType::STAGE_OVER) == NetEventResult::StageEnded, "complete stage one before a normal ending");
+                    start.stage = 2; send(start);
+                    Check(player.Receive(PacketType::GAME_START) == NetEventResult::GameStarted, "start the final stage");
+                }
+                ScorePacket score; score.scorer = winner;
+                score.score[winner] = reason == GameOverReason::Normal ? 5 : 2;
+                score.score[1 - winner] = reason == GameOverReason::Normal ? 3 : 4;
+                send(score);
+                Check(player.Receive(PacketType::SCORE) == NetEventResult::ScoreUpdated, "cache final authoritative scores");
+                if (reason == GameOverReason::Normal || local == 1)
+                {
+                    ended.stage = start.stage; send(ended);
+                    Check(player.Receive(PacketType::STAGE_OVER) == NetEventResult::StageEnded, "enter the stage card before GAME_OVER");
+                }
+                over.reason = static_cast<GameOverReason>(255); send(over);
+                Check(player.Receive(PacketType::GAME_OVER) == NetEventResult::Ignored, "reject unknown game-over reasons");
+                over.reason = reason; over.winner = NO_PLAYER; send(over);
+                Check(player.Receive(PacketType::GAME_OVER) == NetEventResult::Ignored, "reject invalid final winners");
+                over.winner = winner; send(over);
+                Check(player.Receive(PacketType::GAME_OVER) == NetEventResult::GameEnded && player.client.GetScene() == Scene::Result &&
+                    player.client.OnTimer(), "normal endings and forfeits render without a final state snapshot");
+                const FinalResult saved = player.client.GetFinalResult();
+                Check(saved.stage == start.stage && saved.winner == winner && saved.myIndex == local && saved.reason == reason &&
+                    saved.scores[0] == score.score[0] && saved.scores[1] == score.score[1] && saved.names[1] == L"blue",
+                    "final results preserve winner, reason, stage, identity, names and authoritative scores");
+                over.winner = 1 - winner; send(over);
+                Check(player.Receive(PacketType::GAME_OVER) == NetEventResult::Ignored && player.client.GetFinalResult().winner == saved.winner,
+                    "a duplicate GAME_OVER cannot replace the final outcome");
+                send(start); send(ended); send(score);
+                Check(player.Receive(PacketType::GAME_START) == NetEventResult::Ignored &&
+                    player.Receive(PacketType::STAGE_OVER) == NetEventResult::Ignored &&
+                    player.Receive(PacketType::SCORE) == NetEventResult::Ignored, "late game packets cannot resume or change the result");
+                player.client.OnKey(WM_KEYDOWN, VK_LEFT); player.client.OnKey(WM_KEYDOWN, 'Z');
+                Check(!player.client.RequestNextStage(), "final results never request a third stage");
+                fd_set readable; FD_ZERO(&readable); FD_SET(peer.value, &readable);
+                timeval quiet{0, 40000};
+                Check(select(0, &readable, nullptr, nullptr, &quiet) == 0, "result keys send neither INPUT nor NEXT_STAGE");
+                Check(player.client.BeginChat() && player.client.SendChat(L"수고하셨습니다") == ChatSendResult::Sent,
+                    "connected final-result players can still chat");
+                ChatPacket chat;
+                Check(recvn(peer.value, reinterpret_cast<char*>(&chat), sizeof(chat)) == sizeof(chat) && chat.type == PacketType::CHAT,
+                    "result chat is a real protocol message");
+                chat.sender = local; send(chat);
+                Check(player.Receive(PacketType::CHAT) == NetEventResult::ChatReceived && player.client.GetScene() == Scene::Result,
+                    "chat replies do not leave the result scene");
+                if (reason == GameOverReason::Quit)
+                {
+                    shutdown(peer.value, SD_SEND);
+                    WaitUntil([&] { return !player.client.IsConnected(); }, "observe connection closure after the result");
+                    Check(player.client.OnTimer() && player.client.GetFinalResult().winner == saved.winner,
+                        "the cached result stays renderable after the server closes the connection");
+                }
+                player.client.Disconnect();
+                if (reason == GameOverReason::Normal) ExpectClientLeave(peer.value);
+                Check(player.client.GetScene() == Scene::Connect && player.client.GetFinalResult().winner == NO_PLAYER && !player.client.OnTimer(),
+                    "leaving clears the result and returns to the connect scene");
+            }
+    std::cout << "PASS: final GAME_OVER TCP handling for both identities, winners, normal/quit, late packets, input, chat and connection loss\n";
 }
 
 void GameClientChatTest()
@@ -3620,7 +3817,7 @@ int main(int argc, char** argv)
     {
         GameWorldScoreTest();
         GameWorldEventsTest();
-        GameClientSceneTest(); RendererInitializationTest(); RendererFrameTest();
+        GameClientSceneTest(); RendererInitializationTest(); RendererFrameTest(); FinalResultRenderTest();
         ChatPanelLayoutTest();
         ServerConnectTest(); ServerAcceptTest();
     }
@@ -3635,7 +3832,7 @@ int main(int argc, char** argv)
     try
     {
         ClientControlPacketTest(); ClientLeaveRoomTest(); ClientNextStageTest();
-        ChatSendTest(); RoomChatTest(); GameClientChatTest(); GameClientStageScreenTest();
+        ChatSendTest(); RoomChatTest(); GameClientChatTest(); GameClientStageScreenTest(); GameClientFinalResultTest();
         SessionDisconnectTest();
         RoomQuitTest();
         RoomQuitSuppressionTest();

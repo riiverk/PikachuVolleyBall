@@ -106,6 +106,7 @@ void GameClient::Disconnect()
     playerIndex_ = NO_PLAYER;
     stage_ = 0;
     stageResult_ = {};
+    finalResult_ = {};
     readyKeyDown_ = false;
     EndChat();
     chatHistory_.clear();
@@ -120,10 +121,9 @@ void GameClient::ChangeScene(Scene scene)
     if (scene != Scene::Playing) StopBgm();
     readyKeyDown_ = scene == Scene::StageOver && (input_.GetKeys() & ACTION) != 0;
     if (scene != Scene::Playing && scene != Scene::StageOver)
-    {
         CloseEffects();
+    if (scene != Scene::Playing && scene != Scene::StageOver && scene != Scene::Result)
         StopRendering();
-    }
     ReleaseInput();
     EndChat();
     scene_ = scene;
@@ -247,6 +247,7 @@ NetEventResult GameClient::OnNetEvent(WPARAM type, LPARAM pkt)
         scores_.fill(0);
         stage_ = start.stage;
         stageResult_ = {};
+        finalResult_ = {};
         for (int i = 0; i < GameConst::PlayerCount; ++i)
         {
             std::wstring nickname;
@@ -281,12 +282,21 @@ NetEventResult GameClient::OnNetEvent(WPARAM type, LPARAM pkt)
         std::memcpy(&result, data, sizeof(result));
         if (result.winner >= GameConst::PlayerCount ||
             (result.reason != GameOverReason::Normal && result.reason != GameOverReason::Quit)) break;
-        StopBgm();
-        // Keep stage readiness safe if the peer leaves. The final result scene is separate.
-        if (scene_ != Scene::StageOver || result.reason != GameOverReason::Quit) break;
+        if (result.reason == GameOverReason::Normal && stage_ != GameConst::StageCount) break;
+        finalResult_ = {stage_, result.winner, playerIndex_, scores_, nicknames_, result.reason};
+        network_.GetLatestState(stageState_);
+        stageState_.phase = Phase::GameOver;
+        for (int i = 0; i < GameConst::PlayerCount; ++i)
+        {
+            stageState_.p[i].x = GameConst::PlayerStartX[i];
+            stageState_.p[i].y = GameConst::PlayerGroundY;
+            stageState_.p[i].action = i == result.winner ? Action::Win : Action::Lose;
+            stageState_.p[i].evil = 0;
+        }
         stageResult_.ended = true;
         stageResult_.ready = false;
-        return NetEventResult::StageEnded;
+        ChangeScene(Scene::Result);
+        return NetEventResult::GameEnded;
     }
     case static_cast<WPARAM>(PacketType::EVENT):
     {
@@ -439,11 +449,11 @@ bool GameClient::OnTimer()
     if (!network_.IsConnected())
     {
         StopBgm();
-        return false;
+        if (scene_ != Scene::Result) return false;
     }
-    if (!renderWindow_ || (scene_ != Scene::Playing && scene_ != Scene::StageOver)) return false;
+    if (!renderWindow_ || (scene_ != Scene::Playing && scene_ != Scene::StageOver && scene_ != Scene::Result)) return false;
     GameStatePacket state;
-    if (scene_ == Scene::StageOver) state = stageState_;
+    if (scene_ == Scene::StageOver || scene_ == Scene::Result) state = stageState_;
     else if (!network_.GetLatestState(state)) return false;
 
     if (state.phase == Phase::StageOver || state.phase == Phase::GameOver)
@@ -467,6 +477,7 @@ bool GameClient::OnTimer()
         }
     }
     renderedPhase_ = state.phase;
-    renderer_.Render(state, scores_, GameConst::ChatPanelHeight, scene_ == Scene::StageOver ? &stageResult_ : nullptr);
+    renderer_.Render(state, scores_, GameConst::ChatPanelHeight, scene_ == Scene::StageOver ? &stageResult_ : nullptr,
+        scene_ == Scene::Result ? &finalResult_ : nullptr);
     return true;
 }

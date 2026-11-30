@@ -2,6 +2,7 @@
 #include "Common.h"
 #include <array>
 struct StageResult;
+struct FinalResult;
 
 // Online renderer for server game states.
 class Renderer
@@ -14,7 +15,7 @@ public:
 
     bool Initialize(HWND window);
     void Render(const GameStatePacket& state, std::array<std::uint8_t, GameConst::PlayerCount> scores = {},
-        int bottomInset = 0, const StageResult* result = nullptr);
+        int bottomInset = 0, const StageResult* result = nullptr, const FinalResult* finalResult = nullptr);
     void Shutdown();
 
 private:
@@ -22,6 +23,7 @@ private:
 
     void DrawPlayer(const PlayerState& player, int side);
     void DrawStageResult(const StageResult& result, const GameStatePacket& state);
+    void DrawFinalResult(const FinalResult& result, const GameStatePacket& state);
     void UpdateBallRotation(const GameStatePacket& state);
 
     std::uint32_t lastBallTick_ = 0;
@@ -44,4 +46,5 @@ private:
     HBITMAP shade_ = nullptr;
     HGDIOBJ originalShade_ = nullptr;
     std::array<HFONT, 4> resultFonts_{};
+    std::array<HFONT, 3> finalFonts_{};
 };

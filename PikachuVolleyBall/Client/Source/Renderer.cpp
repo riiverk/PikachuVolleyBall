@@ -1,5 +1,6 @@
 #include "Renderer.h"
 #include "StageOverScreen.h"
+#include "FinalResultScreen.h"
 #include "resource.h"
 #include <algorithm>
 #include <charconv>
@@ -41,10 +42,9 @@ void DrawSprite(HDC target, HDC source, const Sprite& sprite, int x, int y, int 
         sprite.x, sprite.y, sprite.width, sprite.height, RGB(255, 255, 255));
 }
 
-void DrawScore(HDC target, HDC atlas, std::uint8_t score, int edge, bool alignRight)
+void DrawScore(HDC target, HDC atlas, std::uint8_t score, int edge, bool alignRight,
+    int top = 50, int digitSize = 64)
 {
-    constexpr int digitSize = 64;
-    constexpr int top = 50;
     char digits[3]; // A uint8_t score is at most 255.
     const auto end = std::to_chars(digits, digits + sizeof(digits), score).ptr;
     const int width = static_cast<int>(end - digits) * digitSize;
@@ -186,9 +186,15 @@ bool Renderer::Initialize(HWND window)
         resultFonts_[i] = CreateFontW(-sizes[i], 0, 0, 0, i == 1 || i == 3 ? FW_MEDIUM : FW_BOLD,
             FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
             CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Malgun Gothic");
+    const std::array<int, 3> finalSizes{112, 30, 22};
+    for (std::size_t i = 0; i < finalSizes.size(); ++i)
+        finalFonts_[i] = CreateFontW(-finalSizes[i], 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+            OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, i == 0 ? NONANTIALIASED_QUALITY : CLEARTYPE_QUALITY,
+            DEFAULT_PITCH, i == 0 ? L"Courier New" : L"Malgun Gothic");
     if (!backBufferDC_ || !spriteDC_ || !mirroredSpriteDC_ ||
         !backBuffer_ || !spriteSheet_ || !mirroredSprite_ || !warning_ || !shadeDC_ || !shade_ ||
-        std::any_of(resultFonts_.begin(), resultFonts_.end(), [](HFONT font) { return !font; }))
+        std::any_of(resultFonts_.begin(), resultFonts_.end(), [](HFONT font) { return !font; }) ||
+        std::any_of(finalFonts_.begin(), finalFonts_.end(), [](HFONT font) { return !font; }))
     {
         Shutdown();
         return false;
@@ -304,6 +310,82 @@ void Renderer::DrawStageResult(const StageResult& result, const GameStatePacket&
     RestoreDC(backBufferDC_, saved);
 }
 
+void Renderer::DrawFinalResult(const FinalResult& result, const GameStatePacket& state)
+{
+    const int saved = SaveDC(backBufferDC_);
+    constexpr COLORREF ink = RGB(23, 35, 60), paper = RGB(255, 251, 220);
+    const auto box = [&](RECT rect, COLORREF fill)
+    {
+        SetDCBrushColor(backBufferDC_, ink);
+        FillRect(backBufferDC_, &rect, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+        InflateRect(&rect, -3, -3);
+        SetDCBrushColor(backBufferDC_, fill);
+        FillRect(backBufferDC_, &rect, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+    };
+    const auto text = [&](const std::wstring& value, RECT rect, HFONT font, COLORREF color)
+    {
+        SelectObject(backBufferDC_, font);
+        SetBkMode(backBufferDC_, TRANSPARENT);
+        SetTextColor(backBufferDC_, color);
+        DrawTextW(backBufferDC_, value.c_str(), -1, &rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    };
+    const auto outlined = [&](const std::wstring& value, RECT rect, HFONT font, COLORREF color, int thickness)
+    {
+        for (const int dx : {-thickness, 0, thickness})
+            for (const int dy : {-thickness, 0, thickness})
+            {
+                RECT outline = rect;
+                OffsetRect(&outline, dx, dy);
+                text(value, outline, font, ink);
+            }
+        text(value, rect, font, color);
+    };
+    const bool ownWin = result.myIndex == result.winner;
+    const std::wstring title = ownWin ? L"WINNER" : L"LOSER";
+    outlined(L"경기 종료 · STAGE 0" + std::to_wstring(result.stage), {0, 26, 1160, 72},
+        finalFonts_[2], paper, 1);
+    text(title, {6, 79, 1166, 227}, finalFonts_[0], RGB(255, 253, 242));
+    outlined(title, {0, 72, 1160, 220}, finalFonts_[0], RGB(255, 244, 38), 4);
+    const auto name = [&](int side)
+    {
+        return result.names[side].empty() ? L"플레이어 " + std::to_wstring(side + 1) : result.names[side];
+    };
+    outlined(name(result.winner) + L" 님의 승리!", {60, 235, 1100, 292}, finalFonts_[1], paper, 2);
+
+    // Display the local player on the left even when the server assigned index 1.
+    const int mine = result.myIndex, opponent = 1 - mine;
+    RECT scoreShadow{454, 341, 714, 531};
+    SetDCBrushColor(backBufferDC_, ink);
+    FillRect(backBufferDC_, &scoreShadow, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+    box({450, 337, 710, 527}, paper);
+    text(L"최종 스테이지 점수", {454, 350, 706, 392}, resultFonts_[1], ink);
+    DrawScore(backBufferDC_, spriteDC_, result.scores[mine], 478, false, 412, 70);
+    text(L":", {548, 398, 612, 492}, resultFonts_[2], ink);
+    DrawScore(backBufferDC_, spriteDC_, result.scores[opponent], 682, true, 412, 70);
+
+    for (int displaySide = 0; displaySide < GameConst::PlayerCount; ++displaySide)
+    {
+        const int side = displaySide == 0 ? mine : opponent;
+        const int center = displaySide == 0 ? 232 : 928;
+        const Sprite pose = PlayerSprite(side == result.winner ? Action::Win : Action::Lose, state.p[side].frame);
+        if (displaySide == 0)
+            DrawSprite(backBufferDC_, spriteDC_, pose, center - 110, 400, 220, 220);
+        else
+        {
+            StretchBlt(mirroredSpriteDC_, PlayerSpriteSize, 0, -PlayerSpriteSize, PlayerSpriteSize,
+                spriteDC_, pose.x, pose.y, pose.width, pose.height, SRCCOPY);
+            DrawSprite(backBufferDC_, mirroredSpriteDC_, {0, 0, PlayerSpriteSize, PlayerSpriteSize},
+                center - 110, 400, 220, 220);
+        }
+        box({center - 90, 638, center + 90, 725}, paper);
+        text(displaySide == 0 ? L"YOU" : L"OPPONENT", {center - 84, 643, center + 84, 675}, resultFonts_[3], RGB(81, 91, 100));
+        text(name(side), {center - 84, 675, center + 84, 717}, resultFonts_[1], ink);
+    }
+    outlined(result.reason == GameOverReason::Quit ? L"플레이어 퇴장으로 경기가 종료되었습니다."
+        : L"모든 스테이지가 종료되었습니다.", {260, 548, 900, 590}, finalFonts_[2], paper, 1);
+    RestoreDC(backBufferDC_, saved);
+}
+
 void Renderer::UpdateBallRotation(const GameStatePacket& state)
 {
     const int direction = state.phase == Phase::Playing
@@ -327,7 +409,7 @@ void Renderer::UpdateBallRotation(const GameStatePacket& state)
 }
 
 void Renderer::Render(const GameStatePacket& state, std::array<std::uint8_t, GameConst::PlayerCount> scores,
-    int bottomInset, const StageResult* result)
+    int bottomInset, const StageResult* result, const FinalResult* finalResult)
 {
     if (!window_) return;
     RECT client{};
@@ -337,24 +419,30 @@ void Renderer::Render(const GameStatePacket& state, std::array<std::uint8_t, Gam
 
     UpdateBallRotation(state);
     DrawCourt(backBufferDC_, spriteDC_, state.tick);
-    for (int side = 0; side < GameConst::PlayerCount; ++side)
-        DrawPlayer(state.p[side], side);
-    if (state.phase != Phase::StageOver && state.phase != Phase::GameOver)
-        DrawBall(backBufferDC_, spriteDC_, state.ball, ballFrame_);
-
-    constexpr int scoreMargin = 50;
-    DrawScore(backBufferDC_, spriteDC_, scores[0], scoreMargin, false);
-    DrawScore(backBufferDC_, spriteDC_, scores[1], GameConst::WindowWidth - scoreMargin, true);
-    if (result && result->winner < GameConst::PlayerCount) DrawStageResult(*result, state);
+    const bool showFinal = finalResult && finalResult->winner < GameConst::PlayerCount &&
+        finalResult->myIndex < GameConst::PlayerCount;
+    if (showFinal) DrawFinalResult(*finalResult, state);
+    else
+    {
+        for (int side = 0; side < GameConst::PlayerCount; ++side)
+            DrawPlayer(state.p[side], side);
+        if (state.phase != Phase::StageOver && state.phase != Phase::GameOver)
+            DrawBall(backBufferDC_, spriteDC_, state.ball, ballFrame_);
+        constexpr int scoreMargin = 50;
+        DrawScore(backBufferDC_, spriteDC_, scores[0], scoreMargin, false);
+        DrawScore(backBufferDC_, spriteDC_, scores[1], GameConst::WindowWidth - scoreMargin, true);
+        if (result && result->winner < GameConst::PlayerCount) DrawStageResult(*result, state);
+    }
 
     const HDC windowDC = GetDC(window_);
     if (!windowDC) return;
-    const int stretchMode = SetStretchBltMode(windowDC, result ? HALFTONE : COLORONCOLOR);
+    const bool hasText = result || showFinal;
+    const int stretchMode = SetStretchBltMode(windowDC, hasText ? HALFTONE : COLORONCOLOR);
     POINT brushOrigin{};
-    if (result) SetBrushOrgEx(windowDC, 0, 0, &brushOrigin);
+    if (hasText) SetBrushOrgEx(windowDC, 0, 0, &brushOrigin);
     StretchBlt(windowDC, 0, 0, client.right, client.bottom, backBufferDC_,
         0, 0, GameConst::WindowWidth, GameConst::WindowHeight, SRCCOPY);
-    if (result) SetBrushOrgEx(windowDC, brushOrigin.x, brushOrigin.y, nullptr);
+    if (hasText) SetBrushOrgEx(windowDC, brushOrigin.x, brushOrigin.y, nullptr);
     if (stretchMode) SetStretchBltMode(windowDC, stretchMode);
     ReleaseDC(window_, windowDC);
 }
@@ -376,6 +464,8 @@ void Renderer::Shutdown()
     if (shade_) DeleteObject(shade_);
     for (HFONT font : resultFonts_) if (font) DeleteObject(font);
     resultFonts_.fill(nullptr);
+    for (HFONT font : finalFonts_) if (font) DeleteObject(font);
+    finalFonts_.fill(nullptr);
 
     lastBallTick_ = 0;
     ballDirection_ = 0;

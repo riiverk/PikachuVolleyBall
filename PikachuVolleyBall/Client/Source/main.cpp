@@ -2,6 +2,7 @@
 #include "ConnectScreen.h"
 #include "ChatPanel.h"
 #include "StageOverScreen.h"
+#include "FinalResultScreen.h"
 #include "GameClient.h"
 #include "GameState.h"
 #include "GameInput.h"
@@ -24,6 +25,7 @@ namespace
 ConnectScreen connectScreen;
 ChatPanel chatPanel;
 StageOverScreen stageOverScreen;
+FinalResultScreen finalResultScreen;
 bool localGameStarted = false;
 GameClient gameClient;
 // Destroy the future before gameClient so the worker cannot outlive the network client.
@@ -56,6 +58,7 @@ void StopOnline(HWND window)
 	gameClient.Disconnect();
 	chatPanel.Reset(gameClient);
 	stageOverScreen.Hide();
+	finalResultScreen.Hide();
 	ShowConnectFields(window, true);
 	InvalidateRect(window, nullptr, FALSE);
 	pendingNetEvents.clear();
@@ -102,7 +105,17 @@ bool HandleNetEvent(HWND window, const NetEvent& event)
 		}
 		ShowConnectFields(window, false);
 		stageOverScreen.Hide();
+		finalResultScreen.Hide();
 		chatPanel.Cancel(gameClient);
+		chatPanel.Show(true);
+		SetFocus(window);
+		InvalidateRect(window, nullptr, FALSE);
+		break;
+	case NetEventResult::GameEnded:
+		ShowConnectFields(window, false);
+		stageOverScreen.Hide();
+		chatPanel.Cancel(gameClient);
+		finalResultScreen.Show();
 		chatPanel.Show(true);
 		SetFocus(window);
 		InvalidateRect(window, nullptr, FALSE);
@@ -165,7 +178,7 @@ void CheckJoin(HWND window)
 {
 	if (!joinAttempt.valid())
 	{
-		if (gameClient.IsConnected()) return;
+		if (gameClient.IsConnected() || gameClient.GetScene() == Scene::Result) return;
 		StopOnline(window);
 		EnableJoinFields(window, true);
 		SetJoinStatus(window, L"서버 연결이 끊겼습니다. 다시 접속하세요.");
@@ -302,6 +315,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT iMsg, WPARAM wParam, LPARAM lParam)
 			connectScreen.Destroy(hWnd);
 			chatPanel.Destroy();
 			stageOverScreen.Destroy();
+			finalResultScreen.Destroy();
 		}
 		KillTimer(hWnd, 2);
 		KillTimer(hWnd, GameConst::FrameTimerId);
@@ -318,6 +332,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT iMsg, WPARAM wParam, LPARAM lParam)
 			if (!connectScreen.Create(hWnd, g_hInst)) return -1;
 			if (!chatPanel.Create(hWnd, g_hInst)) return -1;
 			if (!stageOverScreen.Create(hWnd, g_hInst)) return -1;
+			if (!finalResultScreen.Create(hWnd, g_hInst)) return -1;
 			gameClient.SetWindow(hWnd);
 			return 0;
 		case WM_GETMINMAXINFO:
@@ -327,11 +342,13 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT iMsg, WPARAM wParam, LPARAM lParam)
 			connectScreen.Layout(hWnd);
 			chatPanel.Layout();
 			stageOverScreen.Layout();
+			finalResultScreen.Layout();
 			return 0;
 		case WM_ERASEBKGND:
 			return TRUE;
 		case WM_PAINT:
-			if (gameClient.GetScene() == Scene::Playing || gameClient.GetScene() == Scene::StageOver)
+			if (gameClient.GetScene() == Scene::Playing || gameClient.GetScene() == Scene::StageOver ||
+				gameClient.GetScene() == Scene::Result)
 			{
 				PAINTSTRUCT paint{};
 				BeginPaint(hWnd, &paint);
@@ -352,7 +369,9 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT iMsg, WPARAM wParam, LPARAM lParam)
 			}
 			return reinterpret_cast<LRESULT>(connectScreen.PaintLabel(reinterpret_cast<HDC>(wParam)));
 		case WM_DRAWITEM:
-			if (wParam == StageOverScreen::NextButton || wParam == StageOverScreen::LeaveButton)
+			if (wParam == FinalResultScreen::LeaveButton)
+				finalResultScreen.PaintButton(*reinterpret_cast<const DRAWITEMSTRUCT*>(lParam));
+			else if (wParam == StageOverScreen::NextButton || wParam == StageOverScreen::LeaveButton)
 				stageOverScreen.PaintButton(*reinterpret_cast<const DRAWITEMSTRUCT*>(lParam));
 			else connectScreen.PaintButton(*reinterpret_cast<const DRAWITEMSTRUCT*>(lParam));
 			return TRUE;
@@ -386,7 +405,8 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT iMsg, WPARAM wParam, LPARAM lParam)
 				SetFocus(hWnd);
 				return 0;
 			}
-			if (LOWORD(wParam) == StageOverScreen::LeaveButton && gameClient.GetScene() == Scene::StageOver)
+			if ((LOWORD(wParam) == StageOverScreen::LeaveButton && gameClient.GetScene() == Scene::StageOver) ||
+				(LOWORD(wParam) == FinalResultScreen::LeaveButton && gameClient.GetScene() == Scene::Result))
 			{
 				StopOnline(hWnd);
 				EnableJoinFields(hWnd, true);
@@ -413,6 +433,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT iMsg, WPARAM wParam, LPARAM lParam)
 				connectScreen.Destroy(hWnd);
 				chatPanel.Destroy();
 				stageOverScreen.Destroy();
+				finalResultScreen.Destroy();
 				SetFocus(hWnd);
 				InitializeGame(hWnd);
 				InvalidateRect(hWnd, nullptr, TRUE);
