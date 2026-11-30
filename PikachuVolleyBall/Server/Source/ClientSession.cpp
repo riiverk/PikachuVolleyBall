@@ -279,8 +279,13 @@ void ClientSession::ProcessPacket(char* buf)
         std::memcpy(nickname_, packet.nickname, MAX_NICK);
         LeaveCriticalSection(&stateLock_);
         reply.myIndex = static_cast<std::uint8_t>(seat);
-        if (SendPacket(reinterpret_cast<const char*>(&reply), sizeof(reply)))
-            joined->ConfirmJoin(seat);
+        if (!SendPacket(reinterpret_cast<const char*>(&reply), sizeof(reply))) break;
+        if (!joined->ConfirmJoin(seat))
+        {
+            ClientSession* other = joined->GetPlayer(1 - seat);
+            if (other != nullptr) other->Disconnect();
+            Disconnect();
+        }
         break;
     }
     case PacketType::INPUT:

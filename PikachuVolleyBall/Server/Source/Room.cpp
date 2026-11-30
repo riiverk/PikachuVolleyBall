@@ -36,9 +36,10 @@ ClientSession* Room::GetPlayer(int idx) const
     return players_[idx];
 }
 
-void Room::Start()
+bool Room::Start()
 {
-    if (thread_ != nullptr || players_[0] == nullptr || players_[1] == nullptr) return;
+    if (thread_ != nullptr) return true;
+    if (players_[0] == nullptr || players_[1] == nullptr) return false;
 
     EnterCriticalSection(&csInput_);
     for (int i = 0; i < 2; ++i)
@@ -54,26 +55,28 @@ void Room::Start()
     if (thread_ == nullptr)
     {
         std::printf("[room %d] CreateThread failed: %lu\n", roomNo_, GetLastError());
-        return;
+        return false;
     }
   
     std::printf("[room %d] thread started\n", roomNo_);
+    return true;
 }
-void Room::ConfirmJoin(int idx)
+bool Room::ConfirmJoin(int idx)
 {
-    if (idx < 0 || idx >= GameConst::PlayerCount) return;
+    if (idx < 0 || idx >= GameConst::PlayerCount) return false;
     EnterCriticalSection(&csInput_);
     const bool ready = !joinReplySent_[idx] && joinReplySent_[1 - idx];
     joinReplySent_[idx] = true;
     LeaveCriticalSection(&csInput_);
-    if (!ready) return;
+    if (!ready) return true;
 
     // Seat zero already received Waiting. Both join replies precede GAME_START.
     JoinResultPacket matched;
     matched.result = JoinResult::Matched;
     matched.myIndex = 0;
     if (players_[0]->SendPacket(reinterpret_cast<const char*>(&matched), sizeof(matched)))
-        Start();
+        return Start();
+    return true;
 }
 
 DWORD WINAPI Room::RoomThread(LPVOID arg)
