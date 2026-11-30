@@ -1622,6 +1622,67 @@ void BallPlayerWorldTest()
     std::cout << "PASS: GameWorld serve-to-head hits, jump/spike input, release persistence and landing cleanup\n";
 }
 
+void AwakenedPlayerPhysicsTest()
+{
+    // Expected velocities for the two serve locations, indexed by [side][awakened][spike].
+    constexpr float expectedX[2][2][2] = {
+        {{461.0f, 731.0f}, {622.0f, 1142.0f}},
+        {{-451.0f, -721.0f}, {-602.0f, -1122.0f}}
+    };
+    constexpr float expectedY[2][2] = {{-600.0f, -800.0f}, {-800.0f, -1000.0f}};
+    for (int loser = 0; loser < GameConst::PlayerCount; ++loser)
+    {
+        for (int hitter = 0; hitter < GameConst::PlayerCount; ++hitter)
+        {
+            for (bool spike : {false, true})
+            {
+                GameWorld world;
+                GameWorldTestAccess::FinishFirstStage(world, loser);
+                world.Reset(2, hitter);
+
+                std::uint8_t keys[2] = {RIGHT, LEFT};
+                world.Update(keys);
+                GameStatePacket state;
+                world.FillState(state);
+                const int leftSpeed = loser == 0 ? 15 : 10;
+                const int rightSpeed = loser == 1 ? 15 : 10;
+                Check(state.p[0].x == GameConst::PlayerStartX[0] + leftSpeed &&
+                    state.p[1].x == GameConst::PlayerStartX[1] - rightSpeed,
+                    "only the first-stage loser moves 15 pixels per tick in stage two");
+
+                // Return both players to their starting positions for a repeatable serve contact.
+                keys[0] = LEFT;
+                keys[1] = RIGHT;
+                world.Update(keys);
+                world.ResetBall(hitter);
+                keys[0] = keys[1] = 0;
+                if (spike) keys[hitter] = UP | ACTION;
+
+                bool hit = false;
+                for (int tick = 0; tick < 60 && !hit; ++tick)
+                {
+                    world.Update(keys);
+                    keys[hitter] = 0;
+                    world.FillState(state);
+                    for (const auto& event : world.PopEvents())
+                    {
+                        if (event.kind != EventKind::Hit) continue;
+                        Check(event.who == hitter, "the serving player hits the ball");
+                        hit = true;
+                    }
+                }
+
+                const bool awakened = hitter == loser;
+                Check(hit && state.ball.spike == spike &&
+                    std::fabs(state.ball.vx - expectedX[hitter][awakened][spike]) < 0.001f &&
+                    state.ball.vy == expectedY[awakened][spike],
+                    "the stage-two world applies the correct hit force to each player");
+            }
+        }
+    }
+    std::cout << "PASS: stage-two awakening increases speed, normal hit and spike strength for either first-stage loser\n";
+}
+
 void StageResetTest()
 {
     for (int side = 0; side < GameConst::PlayerCount; ++side)
@@ -3652,6 +3713,7 @@ void JoinResultTest()
         const ULONGLONG deadline = GetTickCount64() + 20000;
         int winner = -1;
         bool walkFrameReceived = false;
+        bool moved[GameConst::PlayerCount]{};
         GameStatePacket finalState;
         while (winner < 0)
         {
@@ -3673,6 +3735,14 @@ void JoinResultTest()
                 std::memcpy(&state, bytes.data(), sizeof(state));
                 Check(state.p[0].evil == (stage == 2 ? 1 : 0) && state.p[1].evil == 0,
                     "only the first-stage loser awakens in the actual second stage");
+                for (int side = 0; side < GameConst::PlayerCount; ++side)
+                {
+                    const int distance = GameConst::PlayerStartX[side] - state.p[side].x;
+                    if (moved[side] || distance == 0) continue;
+                    Check(distance == (stage == 2 && side == 0 ? 15 : 10),
+                        "both clients receive the exact first movement step for normal and awakened players");
+                    moved[side] = true;
+                }
                 walkFrameReceived |= state.p[1].action == Action::Move && state.p[1].frame > 0;
                 if (state.phase == Phase::StageOver || state.phase == Phase::GameOver)
                     finalState = state;
@@ -3681,6 +3751,7 @@ void JoinResultTest()
                 "stage frames contain state, events or scores before the result");
         }
         Check(walkFrameReceived, "both TCP peers receive changing player frames from the room");
+        Check(moved[0] && moved[1], "both players move in each stage");
         Check(finalState.phase == (stage == GameConst::StageCount ? Phase::GameOver : Phase::StageOver) &&
             finalState.p[winner].action == Action::Win && finalState.p[1 - winner].action == Action::Lose &&
             finalState.p[0].frame == 0 && finalState.p[1].frame == 0,
@@ -3712,7 +3783,7 @@ void JoinResultTest()
     }
     running.Finish();
     std::cout << "PASS: JOIN_RESULT, GAME_START and matching GAME_STATE ticks for two TCP clients\n";
-    std::cout << "PASS: full room loop through STAGE_OVER, two NEXT_STAGE requests and GAME_OVER over TCP\n";
+    std::cout << "PASS: full room loop, stage-two movement speeds, readiness and final result over TCP\n";
 }
 
 void RoomRemoveTest()
@@ -3848,7 +3919,7 @@ int main(int argc, char** argv)
         JumpTest(); SlideTest(); SessionThreadTest(); JoinRoomSendTest(); InputSendTest();
         SessionSendTest(); SessionSendFrameIntegrityTest(); ProcessPacketTest(); RoomJoinTest(); RoomRemoveTest();
         BallGravityTest(); BallWallTest(); BallNetTest(); BallPlayerHitTest(); BallWallAndHeadTest();
-        BallPlayerWorldTest(); StageResetTest(); GameWorldTickTest();
+        BallPlayerWorldTest(); AwakenedPlayerPhysicsTest(); StageResetTest(); GameWorldTickTest();
         ClientReceiveTest(); ClientProcessPacketTest(); ClientSessionRoundTripTest(); LinkScaffolds();
         std::cout << "ALL FOUNDATION CHECKS PASSED\n";
     }
