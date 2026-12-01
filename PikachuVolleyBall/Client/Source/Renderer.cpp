@@ -139,6 +139,21 @@ void DrawBallSprite(HDC target, HDC atlas, const Sprite& sprite, double x, doubl
         DrawSprite(target, atlas, sprite, static_cast<int>(x), static_cast<int>(y), BallSize, BallSize);
 }
 
+void DrawServeShadow(HDC target, HDC atlas, const BallState& ball)
+{
+    // A serve falls straight down from one of the two fixed spawn positions.
+    if (ball.spike || ball.vx != 0 ||
+        (ball.x != GameConst::ServeX[0] && ball.x != GameConst::ServeX[1]) ||
+        !(ball.vy >= GameConst::ServeVelocityY && ball.y >= GameConst::ServeY &&
+            ball.y <= GameConst::CourtBottom - GameConst::BallCollisionSize))
+        return;
+
+    constexpr float floorY = GameConst::CourtBottom - GameConst::BallCollisionSize;
+    const int width = 28 + static_cast<int>(52 * ball.y / floorY);
+    const int x = static_cast<int>(ball.x) + GameConst::BallCenterX - width / 2;
+    DrawSprite(target, atlas, Shadow, x, GameConst::CourtBottom + 10, width, 12);
+}
+
 void DrawBall(HDC target, HDC atlas, const BallState& ball, int frame)
 {
     if (ball.spike)
@@ -434,9 +449,11 @@ void Renderer::Render(const GameStatePacket& state, std::array<std::uint8_t, Gam
     if (showFinal) DrawFinalResult(*finalResult, state);
     else
     {
+        const bool showBall = state.phase != Phase::StageOver && state.phase != Phase::GameOver;
+        if (showBall) DrawServeShadow(backBufferDC_, spriteDC_, state.ball);
         for (int side = 0; side < GameConst::PlayerCount; ++side)
             DrawPlayer(state.p[side], side);
-        if (state.phase != Phase::StageOver && state.phase != Phase::GameOver)
+        if (showBall)
             DrawBall(backBufferDC_, spriteDC_, state.ball, ballFrame_);
         if (stage == 2 && !result && (state.phase == Phase::Ready || state.phase == Phase::Playing || state.phase == Phase::ServeWait))
             for (int side = 0; side < GameConst::PlayerCount; ++side)

@@ -752,6 +752,36 @@ void RendererFrameTest()
     Check(pixel(500, 330) != ball, "hide the ball after the stage ends");
     Check(pixel(198, 70) == thirdDigitBackground && pixel(1078, 82) == RGB(255, 0, 0),
         "clear old digits when a score shrinks and keep the score visible at stage end");
+    constexpr int shadowY = GameConst::CourtBottom + 16;
+    for (int side = 0; side < GameConst::PlayerCount; ++side)
+    {
+        state.phase = Phase::StageOver;
+        renderer.Render(state);
+        const int x = GameConst::ServeX[side] + GameConst::BallCenterX;
+        std::array<COLORREF, 81> court{};
+        for (int i = 0; i < static_cast<int>(court.size()); ++i)
+            court[i] = pixel(x - 40 + i, shadowY);
+        const auto shadowPixels = [&] {
+            int count = 0;
+            for (int i = 0; i < static_cast<int>(court.size()); ++i)
+                if (pixel(x - 40 + i, shadowY) != court[i]) ++count;
+            return count;
+        };
+        state.phase = Phase::Ready;
+        state.ball = {static_cast<float>(GameConst::ServeX[side]), 0, 0, GameConst::ServeVelocityY, 0};
+        renderer.Render(state);
+        const int smallShadow = shadowPixels();
+        Check(pixel(x, 50) == ball && pixel(x, shadowY) != court[40] && smallShadow > 0,
+            "show the serve at its starting height and draw a small centered landing shadow");
+        state.phase = Phase::Playing;
+        state.ball.y = 500;
+        renderer.Render(state);
+        Check(pixel(x, 550) == ball && pixel(x, 50) != ball && shadowPixels() > smallShadow,
+            "the ball falls and its landing shadow widens");
+        state.ball.vx = 100;
+        renderer.Render(state);
+        Check(shadowPixels() == 0, "the serve shadow disappears at the first horizontal return");
+    }
     DestroyWindow(window);
     std::cout << "PASS: renderer draws the court, player poses, five rotating ball frames and score sprites\n";
 }
@@ -3070,7 +3100,7 @@ void ClientProcessPacketTest()
     Socket server; server.value = listener.Accept();
     Check(!client.GetLatestState(latest) && latest.tick == 0, "connect clears the previous state and marks it unavailable");
     JoinResultPacket result; result.result = JoinResult::Matched; result.myIndex = 1;
-    GameStartPacket start; start.stage = 2; start.serveSide = 1; std::memcpy(start.nick[0], "pika", 5);
+    GameStartPacket start; start.stage = 1; start.serveSide = 0; std::memcpy(start.nick[0], "pika", 5);
     EventPacket event; event.kind = EventKind::Spike; event.who = 0;
     StageOverPacket stageOver; stageOver.stage = 1; stageOver.winner = 0;
     GameOverPacket gameOver; gameOver.winner = 1; gameOver.reason = GameOverReason::Quit;
@@ -3094,6 +3124,18 @@ void ClientProcessPacketTest()
     WaitUntil([&] { return client.GetReceivedCount() == 6; }, "all six server packets are dispatched");
     client.GetLatestState(latest);
     Check(latest.tick == 5 && !HasNetEvent(window), "receive thread stores GAME_STATE without posting");
+    start.stage = 2;
+    start.serveSide = 1;
+    SendBytes(server.value, reinterpret_cast<const char*>(&start), sizeof(start));
+    Check(TakeNetEvent(window, PacketType::GAME_START, received) && !client.GetLatestState(latest),
+        "GAME_START discards the previous stage's cached state before the UI sees the new stage");
+    state.tick = 0;
+    state.phase = Phase::Ready;
+    state.ball.x = static_cast<float>(GameConst::ServeX[1]);
+    SendBytes(server.value, reinterpret_cast<const char*>(&state), sizeof(state));
+    WaitUntil([&] { return client.GetLatestState(latest); }, "the next stage publishes its ready frame");
+    Check(latest.tick == 0 && latest.phase == Phase::Ready && latest.ball.x == GameConst::ServeX[1],
+        "the new serve becomes the latest state");
     client.Disconnect();
     DestroyWindow(window);
     std::cout << "PASS: client ProcessPacket stores GAME_STATE and posts other server packets to the window\n";
@@ -3791,6 +3833,15 @@ void JoinResultTest()
             packet.size == 49 && packet.type == PacketType::GAME_STATE, "receive GAME_STATE after GAME_START");
         return packet;
     };
+    const auto receiveServeStart = [&](int side) {
+        const GameStatePacket a = receiveState(first);
+        const GameStatePacket b = receiveState(second);
+        Check(std::memcmp(&a, &b, sizeof(a)) == 0 && a.tick == 0 && a.phase == Phase::Ready &&
+            a.ball.x == GameConst::ServeX[side] && a.ball.y == GameConst::ServeY &&
+            a.ball.vx == 0 && a.ball.vy == GameConst::ServeVelocityY && a.ball.spike == 0,
+            "both peers receive the exact serve position before the first gravity tick");
+    };
+    receiveServeStart(0);
     float previousBallY = static_cast<float>(GameConst::ServeY);
     for (std::uint32_t tick = 1; tick <= 4; ++tick)
     {
@@ -3843,6 +3894,8 @@ void JoinResultTest()
         bool walkFrameReceived = false;
         bool moved[GameConst::PlayerCount]{};
         GameStatePacket finalState;
+        GameStatePacket lastState;
+        int nextServe = -1;
         while (winner < 0)
         {
             Check(GetTickCount64() < deadline, "the actual room loop completes the stage");
@@ -3861,6 +3914,14 @@ void JoinResultTest()
             {
                 GameStatePacket state;
                 std::memcpy(&state, bytes.data(), sizeof(state));
+                if (nextServe >= 0)
+                {
+                    Check(state.ball.x == GameConst::ServeX[nextServe] && state.ball.y > GameConst::ServeY &&
+                        state.ball.vx == 0 && state.ball.vy > GameConst::ServeVelocityY,
+                        "the next rally drops vertically from the scorer's serve position");
+                    nextServe = -1;
+                }
+                lastState = state;
                 Check(state.p[0].evil == (stage == 2 ? 1 : 0) && state.p[1].evil == 0,
                     "only the first-stage loser awakens in the actual second stage");
                 for (int side = 0; side < GameConst::PlayerCount; ++side)
@@ -3875,8 +3936,20 @@ void JoinResultTest()
                 if (state.phase == Phase::StageOver || state.phase == Phase::GameOver)
                     finalState = state;
             }
-            else Check(header.type == PacketType::EVENT || header.type == PacketType::SCORE,
-                "stage frames contain state, events or scores before the result");
+            else if (header.type == PacketType::SCORE)
+            {
+                ScorePacket score;
+                std::memcpy(&score, bytes.data(), sizeof(score));
+                Check(score.scorer < GameConst::PlayerCount, "the scorer is a player in the match");
+                if (score.score[score.scorer] < GameConst::WinningScore)
+                {
+                    Check(lastState.ball.x == GameConst::ServeX[score.scorer] && lastState.ball.y == GameConst::ServeY &&
+                        lastState.ball.vx == 0 && lastState.ball.vy == GameConst::ServeVelocityY && lastState.ball.spike == 0,
+                        "the scoring snapshot places a fresh ball above the scorer's side");
+                    nextServe = score.scorer;
+                }
+            }
+            else Check(header.type == PacketType::EVENT, "stage frames contain state, events or scores before the result");
         }
         Check(walkFrameReceived, "both TCP peers receive changing player frames from the room");
         Check(moved[0] && moved[1], "both players move in each stage");
@@ -3899,6 +3972,7 @@ void JoinResultTest()
             std::memcpy(&start, bytes.data(), sizeof(start));
             Check(start.type == PacketType::GAME_START && start.stage == 2 && start.serveSide == winner,
                 "both NEXT_STAGE requests advance the real room loop with the winner serving");
+            receiveServeStart(winner);
         }
         else
         {

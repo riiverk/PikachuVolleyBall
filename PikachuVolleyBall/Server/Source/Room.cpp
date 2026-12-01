@@ -103,6 +103,9 @@ DWORD WINAPI Room::RoomThread(LPVOID arg)
 		std::printf("[room %d] stage %d start, serve = %dP\n", room->roomNo_, stage, serve + 1);
         room->BroadcastGameStart(stage, serve);
         room->nextTick_ = GetTickCount64();
+        // Send the serve position before the first gravity step.
+        room->BroadcastState();
+        room->SleepUntilNextTick();
 
         while (InterlockedCompareExchange(&room->quitFlag_, 0, 0) == 0 && !room->world_.IsStageOver())
         {

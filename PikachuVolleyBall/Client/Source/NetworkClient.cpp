@@ -214,6 +214,13 @@ void NetworkClient::ProcessPacket(char* buf)
         return; // Client-to-server packet types are never valid from the server.
     }
     EnterCriticalSection(&stateLock_);
+    if (header.type == PacketType::GAME_START)
+    {
+        GameStartPacket start;
+        std::memcpy(&start, buf, sizeof(start));
+        if (start.stage >= 1 && start.stage <= GameConst::StageCount && start.serveSide < GameConst::PlayerCount)
+            hasLatestState_ = false; // The next GAME_STATE belongs to the new serve.
+    }
     const HWND window = window_;
     LeaveCriticalSection(&stateLock_);
     if (window == nullptr) return;
