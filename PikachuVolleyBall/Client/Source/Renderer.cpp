@@ -240,11 +240,19 @@ void Renderer::DrawPlayer(const PlayerState& player, int side)
             x, y, PlayerSize, PlayerSize);
     }
 
-    if (player.evil && SelectObject(spriteDC_, warning_))
-    {
-        DrawSprite(backBufferDC_, spriteDC_, Warning, x + (side == 0 ? 100 : 20), y - 40, 50, 50);
-        SelectObject(spriteDC_, spriteSheet_);
-    }
+}
+
+void Renderer::DrawAwakeningWarning(const PlayerState& player, int side)
+{
+    if (!player.evil || player.x <= -PlayerSize || player.x >= GameConst::WindowWidth ||
+        player.y <= -PlayerSize || player.y >= GameConst::WindowHeight) return;
+    constexpr int size = 50;
+    const int x = std::clamp(player.x + (side == 0 ? 100 : 20), 0, GameConst::WindowWidth - size);
+    const int y = std::clamp(player.y - 40, 0, GameConst::WindowHeight - size);
+    const HGDIOBJ previous = SelectObject(spriteDC_, warning_);
+    if (!previous || previous == HGDI_ERROR) return;
+    DrawSprite(backBufferDC_, spriteDC_, Warning, x, y, size, size);
+    SelectObject(spriteDC_, previous);
 }
 
 void Renderer::DrawStageResult(const StageResult& result, const GameStatePacket& state)
@@ -430,6 +438,9 @@ void Renderer::Render(const GameStatePacket& state, std::array<std::uint8_t, Gam
             DrawPlayer(state.p[side], side);
         if (state.phase != Phase::StageOver && state.phase != Phase::GameOver)
             DrawBall(backBufferDC_, spriteDC_, state.ball, ballFrame_);
+        if (stage == 2 && !result && (state.phase == Phase::Ready || state.phase == Phase::Playing || state.phase == Phase::ServeWait))
+            for (int side = 0; side < GameConst::PlayerCount; ++side)
+                DrawAwakeningWarning(state.p[side], side);
         constexpr int scoreMargin = 50;
         DrawScore(backBufferDC_, spriteDC_, scores[0], scoreMargin, false);
         DrawScore(backBufferDC_, spriteDC_, scores[1], GameConst::WindowWidth - scoreMargin, true);

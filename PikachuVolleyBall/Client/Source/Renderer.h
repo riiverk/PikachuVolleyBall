@@ -24,6 +24,7 @@ private:
     friend struct RendererTestAccess;
 
     void DrawPlayer(const PlayerState& player, int side);
+    void DrawAwakeningWarning(const PlayerState& player, int side);
     void DrawStageResult(const StageResult& result, const GameStatePacket& state);
     void DrawFinalResult(const FinalResult& result, const GameStatePacket& state);
     void UpdateBallRotation(const GameStatePacket& state);

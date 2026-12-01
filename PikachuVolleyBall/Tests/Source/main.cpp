@@ -710,7 +710,7 @@ void RendererFrameTest()
     const COLORREF warningBackground = pixel(945, 505);
     renderer.Render(state, {8, 9});
     Check(pixel(185, 605) != leftPlayer, "select the player sprite by packet action and frame");
-    Check(pixel(945, 505) != warningBackground, "draw the awakening warning");
+    Check(pixel(945, 505) == warningBackground, "stage one does not show an awakening warning");
     Check(pixel(430, 330) != ball && pixel(500, 330) == ball, "redraw the ball without leaving its previous frame");
     Check(pixel(82, 82) == RGB(0, 0, 0) && pixel(1078, 82) == RGB(255, 0, 0),
         "draw distinct scores using the sprites for eight and nine");
@@ -789,9 +789,9 @@ void StageBackgroundRenderTest()
     state.ball.x = 380; state.ball.y = 280;
     first.Render(state, {8, 9});
     second.Render(state, {8, 9}, 0, nullptr, nullptr, 2);
-    for (const POINT point : {POINT{159, 627}, POINT{959, 627}, POINT{430, 330}, POINT{945, 505}, POINT{1078, 82}})
+    for (const POINT point : {POINT{159, 627}, POINT{959, 627}, POINT{430, 330}, POINT{1078, 82}})
         Check(pixel(second, point.x, point.y) == pixel(first, point.x, point.y),
-            "player poses, awakening warning, ball and score digits keep their colors and positions");
+            "player poses, ball and score digits keep their colors and positions");
     const COLORREF stageTwoSky = pixel(second, 0, 0);
     second.Render(state, {8, 9}, 0, nullptr, nullptr, 2);
     Check(pixel(second, 0, 0) == stageTwoSky, "repainting stage two never toggles the inversion off");
@@ -799,6 +799,75 @@ void StageBackgroundRenderTest()
     Check(pixel(second, 0, 0) == pixel(first, 0, 0), "a new first stage restores the original background");
     first.Shutdown(); second.Shutdown(); DestroyWindow(window);
     std::cout << "PASS: stage-two sky/mountain inversion, original foreground colors and stage-one restoration\n";
+}
+
+void AwakeningWarningRenderTest()
+{
+    const HWND window = CreateWindowExW(0, L"STATIC", nullptr, WS_POPUP,
+        0, 0, 580, 415, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    Check(window != nullptr, "create an invisible awakening-warning target");
+    Renderer baseline, warned;
+    Check(baseline.Initialize(window) && warned.Initialize(window), "load awakening warning resources");
+    GameStatePacket state;
+    state.p[0].x = 100; state.p[0].y = 520;
+    state.p[1].x = 900; state.p[1].y = 520;
+    state.ball.x = 380; state.ball.y = 280;
+    const auto region = [&](const Renderer& renderer, int x, int y)
+    {
+        std::vector<COLORREF> pixels;
+        for (int dy = 0; dy < 50; dy += 3)
+            for (int dx = 0; dx < 50; dx += 3)
+                pixels.push_back(RendererTestAccess::Pixel(renderer, x + dx, y + dy));
+        return pixels;
+    };
+    for (int side = 0; side < GameConst::PlayerCount; ++side)
+    {
+        const int x = state.p[side].x + (side == 0 ? 100 : 20), y = 480;
+        const int otherX = state.p[1 - side].x + (side == 0 ? 20 : 100);
+        for (const std::uint8_t stage : {1, 2})
+            for (const Phase phase : {Phase::Ready, Phase::Playing, Phase::ServeWait, Phase::StageOver, Phase::GameOver})
+            {
+                state.phase = phase;
+                state.p[0].evil = state.p[1].evil = 0;
+                baseline.Render(state, {}, 0, nullptr, nullptr, stage);
+                state.p[side].evil = 1;
+                warned.Render(state, {}, 0, nullptr, nullptr, stage);
+                const bool expected = stage == 2 && (phase == Phase::Ready || phase == Phase::Playing || phase == Phase::ServeWait);
+                Check((region(warned, x, y) != region(baseline, x, y)) == expected,
+                    "only an awakened player's active second-stage phases show the warning");
+                Check(region(warned, otherX, y) == region(baseline, otherX, y), "the other player has no warning");
+                Check(RendererTestAccess::Pixel(warned, 430, 330) == RendererTestAccess::Pixel(baseline, 430, 330) &&
+                    RendererTestAccess::Pixel(warned, 70, 70) == RendererTestAccess::Pixel(baseline, 70, 70),
+                    "selecting the warning bitmap preserves the ball and score sprite atlas");
+            }
+        state.phase = Phase::Playing;
+        state.p[side].evil = 0;
+        baseline.Render(state, {}, 0, nullptr, nullptr, 2);
+        warned.Render(state, {}, 0, nullptr, nullptr, 2);
+        Check(region(warned, x, y) == region(baseline, x, y), "clearing evil removes the previous warning pixels");
+        state.p[side].x += 30; state.p[side].y = 430;
+        baseline.Render(state, {}, 0, nullptr, nullptr, 2);
+        state.p[side].evil = 1;
+        warned.Render(state, {}, 0, nullptr, nullptr, 2);
+        Check(region(warned, x + 30, 390) != region(baseline, x + 30, 390) &&
+            region(warned, x, y) == region(baseline, x, y), "the warning follows movement without leaving a trail");
+        // The ball can pass through the warning area; the warning remains on top.
+        state.ball.x = static_cast<float>(x + 15); state.ball.y = 375;
+        state.p[side].evil = 0;
+        baseline.Render(state, {}, 0, nullptr, nullptr, 2);
+        state.p[side].evil = 1;
+        warned.Render(state, {}, 0, nullptr, nullptr, 2);
+        Check(region(warned, x + 30, 390) != region(baseline, x + 30, 390), "the ball does not cover the entire awakening warning");
+        state.ball.x = 380; state.ball.y = 280;
+        state.p[side].y = 20; state.p[side].evil = 0;
+        baseline.Render(state, {}, 0, nullptr, nullptr, 2);
+        state.p[side].evil = 1;
+        warned.Render(state, {}, 0, nullptr, nullptr, 2);
+        Check(region(warned, x + 30, 0) != region(baseline, x + 30, 0), "a warning near the top edge stays in the game canvas");
+        state.p[side].x -= 30; state.p[side].y = 520; state.p[side].evil = 0;
+    }
+    baseline.Shutdown(); warned.Shutdown(); DestroyWindow(window);
+    std::cout << "PASS: awakening warning for both players, stage/phase gating, clearing, movement, layering and canvas bounds\n";
 }
 
 void FinalResultRenderTest()
@@ -2318,7 +2387,18 @@ void GameClientTimerTest()
     WaitUntil([&] { frame(); return pixel(500, 330) == ball; }, "the new stage renders gameplay again");
     const COLORREF stageTwoSky = RGB(255-GetRValue(stageOneSky), 255-GetGValue(stageOneSky), 255-GetBValue(stageOneSky));
     Check(pixel(0, 0) == stageTwoSky, "GAME_START stage two reaches the timer renderer independently of evil and tick values");
+    const COLORREF noRightWarning = pixel(945, 505);
+    state.p[1].evil = 1; ++state.tick;
+    SendBytes(peer.value, reinterpret_cast<const char*>(&state), sizeof(state));
+    WaitUntil([&] { frame(); return pixel(945, 505) != noRightWarning; }, "a TCP GAME_STATE displays the second player's awakening warning");
+    const COLORREF noLeftWarning = pixel(375, 505);
+    state.p[1].evil = 0; state.p[0].evil = 1; ++state.tick;
+    SendBytes(peer.value, reinterpret_cast<const char*>(&state), sizeof(state));
+    WaitUntil([&] { frame(); return pixel(945, 505) == noRightWarning && pixel(375, 505) != noLeftWarning; },
+        "server evil flags move the warning to the correct player without leaving the previous icon");
     finished(Phase::GameOver, 1);
+    Check(pixel(945, 505) == noRightWarning && pixel(375, 505) == noLeftWarning,
+        "the game-over snapshot removes awakening warnings even if evil remains set");
     client.Disconnect();
     Check(!client.OnTimer() && client.GetScene() == Scene::Connect &&
         GameClientTestAccess::Scores(client) == std::array<std::uint8_t, 2>{0, 0},
@@ -3936,7 +4016,7 @@ int main(int argc, char** argv)
     {
         GameWorldScoreTest();
         GameWorldEventsTest();
-        GameClientSceneTest(); RendererInitializationTest(); RendererFrameTest(); StageBackgroundRenderTest(); FinalResultRenderTest();
+        GameClientSceneTest(); RendererInitializationTest(); RendererFrameTest(); StageBackgroundRenderTest(); AwakeningWarningRenderTest(); FinalResultRenderTest();
         ChatPanelLayoutTest();
         ServerConnectTest(); ServerAcceptTest();
     }
