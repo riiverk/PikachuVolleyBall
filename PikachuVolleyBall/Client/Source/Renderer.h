@@ -14,8 +14,10 @@ public:
     Renderer& operator=(const Renderer&) = delete;
 
     bool Initialize(HWND window);
+    // GAME_STATE has no stage field; GameClient supplies the latest GAME_START stage.
     void Render(const GameStatePacket& state, std::array<std::uint8_t, GameConst::PlayerCount> scores = {},
-        int bottomInset = 0, const StageResult* result = nullptr, const FinalResult* finalResult = nullptr);
+        int bottomInset = 0, const StageResult* result = nullptr, const FinalResult* finalResult = nullptr,
+        std::uint8_t stage = 1);
     void Shutdown();
 
 private:

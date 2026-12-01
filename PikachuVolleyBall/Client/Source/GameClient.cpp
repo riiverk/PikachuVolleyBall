@@ -478,6 +478,6 @@ bool GameClient::OnTimer()
     }
     renderedPhase_ = state.phase;
     renderer_.Render(state, scores_, GameConst::ChatPanelHeight, scene_ == Scene::StageOver ? &stageResult_ : nullptr,
-        scene_ == Scene::Result ? &finalResult_ : nullptr);
+        scene_ == Scene::Result ? &finalResult_ : nullptr, stage_);
     return true;
 }

@@ -756,6 +756,51 @@ void RendererFrameTest()
     std::cout << "PASS: renderer draws the court, player poses, five rotating ball frames and score sprites\n";
 }
 
+void StageBackgroundRenderTest()
+{
+    const HWND window = CreateWindowExW(0, L"STATIC", nullptr, WS_POPUP,
+        0, 0, 580, 415, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    Check(window != nullptr, "create a hidden stage-background target");
+    Renderer first, second;
+    Check(first.Initialize(window) && second.Initialize(window), "load both stage renderers");
+    GameStatePacket state;
+    state.phase = Phase::Playing;
+    state.p[0].x = state.p[1].x = -1000;
+    state.ball.x = -1000;
+    first.Render(state);
+    second.Render(state, {}, 0, nullptr, nullptr, 2);
+    const auto pixel = [&](const Renderer& renderer, int x, int y) { return RendererTestAccess::Pixel(renderer, x, y); };
+    const auto inverted = [](COLORREF color) { return RGB(255-GetRValue(color), 255-GetGValue(color), 255-GetBValue(color)); };
+    for (int x = 0; x < GameConst::WindowWidth; x += 29)
+    {
+        for (int y = 0; y < 50; y += 13)
+            Check(pixel(second, x, y) == inverted(pixel(first, x, y)), "stage two inverts sky colors across the full width");
+        if (x >= GameConst::NetLeft && x < GameConst::NetRight) continue;
+        for (int y = 500; y < 647; y += 23)
+            Check(pixel(second, x, y) == inverted(pixel(first, x, y)), "stage two inverts mountain colors without moving them");
+    }
+    for (int x = 0; x < GameConst::WindowWidth; x += 43)
+        for (int y = 647; y < GameConst::WindowHeight; y += 43)
+            Check(pixel(second, x, y) == pixel(first, x, y), "the court and its boundary lines keep their original colors");
+    Check(pixel(second, 149, 176) == pixel(first, 149, 176) && pixel(second, 555, 470) == pixel(first, 555, 470),
+        "clouds and the net are drawn after the background color inversion");
+    state.p[0].x = 100; state.p[0].y = 520;
+    state.p[1].x = 900; state.p[1].y = 520; state.p[1].evil = 1;
+    state.ball.x = 380; state.ball.y = 280;
+    first.Render(state, {8, 9});
+    second.Render(state, {8, 9}, 0, nullptr, nullptr, 2);
+    for (const POINT point : {POINT{159, 627}, POINT{959, 627}, POINT{430, 330}, POINT{945, 505}, POINT{1078, 82}})
+        Check(pixel(second, point.x, point.y) == pixel(first, point.x, point.y),
+            "player poses, awakening warning, ball and score digits keep their colors and positions");
+    const COLORREF stageTwoSky = pixel(second, 0, 0);
+    second.Render(state, {8, 9}, 0, nullptr, nullptr, 2);
+    Check(pixel(second, 0, 0) == stageTwoSky, "repainting stage two never toggles the inversion off");
+    second.Render(state, {8, 9}, 0, nullptr, nullptr, 1);
+    Check(pixel(second, 0, 0) == pixel(first, 0, 0), "a new first stage restores the original background");
+    first.Shutdown(); second.Shutdown(); DestroyWindow(window);
+    std::cout << "PASS: stage-two sky/mountain inversion, original foreground colors and stage-one restoration\n";
+}
+
 void FinalResultRenderTest()
 {
     const HWND window = CreateWindowExW(0, L"STATIC", nullptr, WS_POPUP | WS_CLIPCHILDREN,
@@ -767,7 +812,7 @@ void FinalResultRenderTest()
     GameStatePacket state;
     state.phase = Phase::GameOver;
     state.p[0].frame = 2; state.p[1].frame = 3;
-    renderer.Render(state);
+    renderer.Render(state, {}, 0, nullptr, nullptr, 2);
     const COLORREF sky = RendererTestAccess::Pixel(renderer, 10, 10);
     const COLORREF ground = RendererTestAccess::Pixel(renderer, 1150, 810);
     FinalResult result{2, 0, 0, {5, 3}, {L"김경준", L"플레이어 2"}, GameOverReason::Normal};
@@ -787,7 +832,7 @@ void FinalResultRenderTest()
             Check(RendererTestAccess::SaveFinalFrame(renderer, screen, std::filesystem::path(previewDirectory) / name),
                 "save the actual GDI result buffer for offscreen visual inspection");
     };
-    renderer.Render(state, {}, GameConst::ChatPanelHeight, nullptr, &result);
+    renderer.Render(state, {}, GameConst::ChatPanelHeight, nullptr, &result, result.stage);
     Check(RendererTestAccess::Pixel(renderer, 10, 10) == sky && RendererTestAccess::Pixel(renderer, 1150, 810) == ground,
         "the final screen preserves the original court without a dark overlay");
     Check(RendererTestAccess::Pixel(renderer, 455, 345) == RGB(255, 251, 220), "the final score panel renders");
@@ -796,13 +841,13 @@ void FinalResultRenderTest()
     const auto loserScore = pixels(612, 412, 70, 70);
     save(L"result-winner.bmp");
     result.myIndex = 1;
-    renderer.Render(state, {}, GameConst::ChatPanelHeight, nullptr, &result);
+    renderer.Render(state, {}, GameConst::ChatPanelHeight, nullptr, &result, result.stage);
     Check(pixels(300, 72, 560, 148) != winnerTitle, "WINNER and LOSER have distinct rendered titles");
     Check(pixels(478, 412, 70, 70) == loserScore && pixels(612, 412, 70, 70) == winnerScore,
         "a player assigned index 1 sees their own score on the left");
     save(L"result-loser.bmp");
     result.myIndex = 0; result.stage = 1; result.reason = GameOverReason::Quit; result.scores = {2, 4};
-    renderer.Render(state, {}, GameConst::ChatPanelHeight, nullptr, &result);
+    renderer.Render(state, {}, GameConst::ChatPanelHeight, nullptr, &result, result.stage);
     save(L"result-forfeit.bmp");
     screen.Show();
     Check((GetWindowLongPtrW(GetDlgItem(window, FinalResultScreen::LeaveButton), GWL_STYLE) & WS_VISIBLE) != 0,
@@ -2183,6 +2228,7 @@ void GameClientTimerTest()
     Check(pixel(430, 330) == ball && pixel(159, 627) == RGB(159, 0, 0),
         "the timer renders the first received state, including valid tick zero");
     const COLORREF player = pixel(185, 605);
+    const COLORREF stageOneSky = pixel(0, 0);
 
     state.tick = 1; state.ball.x = 450; state.p[0].x = 250;
     SendBytes(peer.value, reinterpret_cast<const char*>(&state), sizeof(state));
@@ -2270,6 +2316,8 @@ void GameClientTimerTest()
     state.p[0].action = state.p[1].action = Action::Idle;
     SendBytes(peer.value, reinterpret_cast<const char*>(&state), sizeof(state));
     WaitUntil([&] { frame(); return pixel(500, 330) == ball; }, "the new stage renders gameplay again");
+    const COLORREF stageTwoSky = RGB(255-GetRValue(stageOneSky), 255-GetGValue(stageOneSky), 255-GetBValue(stageOneSky));
+    Check(pixel(0, 0) == stageTwoSky, "GAME_START stage two reaches the timer renderer independently of evil and tick values");
     finished(Phase::GameOver, 1);
     client.Disconnect();
     Check(!client.OnTimer() && client.GetScene() == Scene::Connect &&
@@ -3888,7 +3936,7 @@ int main(int argc, char** argv)
     {
         GameWorldScoreTest();
         GameWorldEventsTest();
-        GameClientSceneTest(); RendererInitializationTest(); RendererFrameTest(); FinalResultRenderTest();
+        GameClientSceneTest(); RendererInitializationTest(); RendererFrameTest(); StageBackgroundRenderTest(); FinalResultRenderTest();
         ChatPanelLayoutTest();
         ServerConnectTest(); ServerAcceptTest();
     }
