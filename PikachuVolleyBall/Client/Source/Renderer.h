@@ -28,11 +28,18 @@ private:
     void DrawStageResult(const StageResult& result, const GameStatePacket& state);
     void DrawFinalResult(const FinalResult& result, const GameStatePacket& state);
     void UpdateBallRotation(const GameStatePacket& state);
+    void UpdateSpikeTrail(const GameStatePacket& state);
+    void DrawSpikeTrail();
 
     std::uint32_t lastBallTick_ = 0;
     int ballDirection_ = 0;
     int ballRotationMs_ = 0;
     int ballFrame_ = 0;
+
+    struct TrailPoint { double x, y; };
+    std::array<TrailPoint, 8> spikeTrail_{};
+    std::size_t spikeTrailCount_ = 0;
+    std::uint32_t lastSpikeTick_ = 0;
 
     HWND window_ = nullptr;
     HDC backBufferDC_ = nullptr;

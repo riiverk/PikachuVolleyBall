@@ -154,22 +154,6 @@ void DrawServeShadow(HDC target, HDC atlas, const BallState& ball)
     DrawSprite(target, atlas, Shadow, x, GameConst::CourtBottom + 10, width, 12);
 }
 
-void DrawBall(HDC target, HDC atlas, const BallState& ball, int frame)
-{
-    if (ball.spike)
-    {
-        const double speed = std::hypot(static_cast<double>(ball.vx), static_cast<double>(ball.vy));
-        if (std::isfinite(speed) && speed > 0.0001)
-        {
-            const double dx = 40 * (ball.vx / speed);
-            const double dy = 40 * (ball.vy / speed);
-            DrawBallSprite(target, atlas, BallTrail, ball.x - 2 * dx, ball.y - 2 * dy);
-            DrawBallSprite(target, atlas, SpikeGlow, ball.x - dx, ball.y - dy);
-        }
-    }
-
-    DrawBallSprite(target, atlas, {88 + 42 * frame, 158, 40, 40}, ball.x, ball.y);
-}
 }
 
 Renderer::~Renderer()
@@ -433,6 +417,56 @@ void Renderer::UpdateBallRotation(const GameStatePacket& state)
     ballDirection_ = direction;
 }
 
+void Renderer::UpdateSpikeTrail(const GameStatePacket& state)
+{
+    if (state.phase != Phase::Playing || !state.ball.spike ||
+        !std::isfinite(state.ball.x) || !std::isfinite(state.ball.y))
+    {
+        spikeTrailCount_ = 0;
+        return;
+    }
+
+    if (spikeTrailCount_ != 0)
+    {
+        if (state.tick == lastSpikeTick_) return;
+        // A new stage or a long gap can hide the end of the previous rally.
+        if (state.tick < lastSpikeTick_ || state.tick - lastSpikeTick_ > spikeTrail_.size())
+            spikeTrailCount_ = 0;
+    }
+    const std::size_t kept = std::min(spikeTrailCount_, spikeTrail_.size() - 1);
+    std::move_backward(spikeTrail_.begin(), spikeTrail_.begin() + kept, spikeTrail_.begin() + kept + 1);
+    spikeTrail_[0] = {state.ball.x, state.ball.y};
+    spikeTrailCount_ = kept + 1;
+    lastSpikeTick_ = state.tick;
+}
+
+void Renderer::DrawSpikeTrail()
+{
+    constexpr double spacing = 40.0;
+    std::array<TrailPoint, 2> afterimages{};
+    std::size_t count = 0;
+    double travelled = 0.0;
+    for (std::size_t i = 1; i < spikeTrailCount_ && count < afterimages.size(); ++i)
+    {
+        const auto& newer = spikeTrail_[i - 1];
+        const auto& older = spikeTrail_[i];
+        const double dx = older.x - newer.x;
+        const double dy = older.y - newer.y;
+        const double length = std::hypot(dx, dy);
+        if (length == 0.0) continue;
+        while (count < afterimages.size() && travelled + length >= spacing * (count + 1))
+        {
+            const double progress = (spacing * (count + 1) - travelled) / length;
+            afterimages[count++] = {newer.x + dx * progress, newer.y + dy * progress};
+        }
+        travelled += length;
+    }
+    if (count == afterimages.size())
+        DrawBallSprite(backBufferDC_, spriteDC_, BallTrail, afterimages[1].x, afterimages[1].y);
+    if (count != 0)
+        DrawBallSprite(backBufferDC_, spriteDC_, SpikeGlow, afterimages[0].x, afterimages[0].y);
+}
+
 void Renderer::Render(const GameStatePacket& state, std::array<std::uint8_t, GameConst::PlayerCount> scores,
     int bottomInset, const StageResult* result, const FinalResult* finalResult, std::uint8_t stage)
 {
@@ -443,6 +477,7 @@ void Renderer::Render(const GameStatePacket& state, std::array<std::uint8_t, Gam
     if (client.bottom <= 0) return;
 
     UpdateBallRotation(state);
+    UpdateSpikeTrail(state);
     DrawCourt(backBufferDC_, spriteDC_, state.tick, stage);
     const bool showFinal = finalResult && finalResult->winner < GameConst::PlayerCount &&
         finalResult->myIndex < GameConst::PlayerCount;
@@ -454,7 +489,10 @@ void Renderer::Render(const GameStatePacket& state, std::array<std::uint8_t, Gam
         for (int side = 0; side < GameConst::PlayerCount; ++side)
             DrawPlayer(state.p[side], side);
         if (showBall)
-            DrawBall(backBufferDC_, spriteDC_, state.ball, ballFrame_);
+        {
+            DrawSpikeTrail();
+            DrawBallSprite(backBufferDC_, spriteDC_, {88 + 42 * ballFrame_, 158, 40, 40}, state.ball.x, state.ball.y);
+        }
         if (stage == 2 && !result && (state.phase == Phase::Ready || state.phase == Phase::Playing || state.phase == Phase::ServeWait))
             for (int side = 0; side < GameConst::PlayerCount; ++side)
                 DrawAwakeningWarning(state.p[side], side);
@@ -501,6 +539,8 @@ void Renderer::Shutdown()
     ballDirection_ = 0;
     ballRotationMs_ = 0;
     ballFrame_ = 0;
+    spikeTrailCount_ = 0;
+    lastSpikeTick_ = 0;
     window_ = nullptr;
     backBufferDC_ = nullptr;
     backBuffer_ = nullptr;

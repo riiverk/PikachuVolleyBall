@@ -782,8 +782,54 @@ void RendererFrameTest()
         renderer.Render(state);
         Check(shadowPixels() == 0, "the serve shadow disappears at the first horizontal return");
     }
+    // Follow two horizontal segments and then a downward reflection.
+    const COLORREF trailOutline = RGB(0, 0, 0);
+    state.phase = Phase::Playing;
+    state.tick = 1;
+    state.ball = {260, 220, 1000, 0, 1};
+    renderer.Render(state);
+    ++state.tick;
+    state.ball.x = 300;
+    renderer.Render(state);
+    ++state.tick;
+    state.ball.x = 340;
+    renderer.Render(state);
+    Check(pixel(276, 233) == trailOutline && pixel(313, 270) == RGB(127, 0, 0),
+        "draw both spike afterimages behind the last three observed positions");
+
+    ++state.tick;
+    state.ball.y = 260;
+    state.ball.vx = 0;
+    state.ball.vy = 1000;
+    renderer.Render(state);
+    Check(pixel(316, 233) == trailOutline && pixel(276, 233) != trailOutline,
+        "the spike trail bends around the recorded reflection instead of jumping to the new velocity line");
+    for (int redraw = 0; redraw < 10; ++redraw) renderer.Render(state);
+    Check(pixel(316, 233) == trailOutline, "repainting the same tick keeps the existing spike trail");
+
+    ++state.tick;
+    state.ball.spike = 0;
+    renderer.Render(state);
+    Check(pixel(316, 233) != trailOutline, "a normal return drops the spike trail immediately");
+    ++state.tick;
+    state.ball.spike = 1;
+    state.ball.x = 420;
+    renderer.Render(state);
+    Check(pixel(316, 233) != trailOutline, "a new spike does not reuse the previous trajectory");
+
+    ++state.tick;
+    state.ball.x = 460;
+    renderer.Render(state);
+    ++state.tick;
+    state.ball.x = 500;
+    renderer.Render(state);
+    Check(pixel(436, 273) == trailOutline, "the next spike builds its own trail");
+    state.tick = 100;
+    renderer.Render(state);
+    Check(pixel(436, 273) != trailOutline, "a long pause clears the stale path");
+
     DestroyWindow(window);
-    std::cout << "PASS: renderer draws the court, player poses, five rotating ball frames and score sprites\n";
+    std::cout << "PASS: renderer draws the court, player poses, ball rotation, serves, spike trails and scores\n";
 }
 
 void StageBackgroundRenderTest()
