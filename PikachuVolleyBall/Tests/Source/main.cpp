@@ -3817,7 +3817,7 @@ void RoomJoinTest()
     std::cout << "PASS: room join seats, full room, separate rooms and simultaneous joins\n";
 }
 
-void JoinResultTest()
+void JoinResultTest(int firstStageWinner)
 {
     Server server;
     Check(server.InitServer(0), "listener for join results");
@@ -3851,6 +3851,7 @@ void JoinResultTest()
     const JoinResultPacket firstReply = receive(first);
     const JoinResultPacket secondReply = receive(second);
     Socket& waiting = firstReply.myIndex == 0 ? first : second;
+    Socket& matched = firstReply.myIndex == 1 ? first : second;
     const JoinResultPacket& waitingReply = firstReply.myIndex == 0 ? firstReply : secondReply;
     const JoinResultPacket& matchedReply = firstReply.myIndex == 0 ? secondReply : firstReply;
     Check(waitingReply.result == JoinResult::Waiting && waitingReply.myIndex == 0, "seat 0 first gets Waiting");
@@ -3879,28 +3880,29 @@ void JoinResultTest()
             packet.size == 49 && packet.type == PacketType::GAME_STATE, "receive GAME_STATE after GAME_START");
         return packet;
     };
-    const auto receiveServeStart = [&](int side) {
-        const GameStatePacket a = receiveState(first);
-        const GameStatePacket b = receiveState(second);
-        Check(std::memcmp(&a, &b, sizeof(a)) == 0 && a.tick == 0 && a.phase == Phase::Ready &&
-            a.ball.x == GameConst::ServeX[side] && a.ball.y == GameConst::ServeY &&
-            a.ball.vx == 0 && a.ball.vy == GameConst::ServeVelocityY && a.ball.spike == 0,
-            "both peers receive the exact serve position before the first gravity tick");
+    const auto receiveServeStart = [&](int side, int awakened) {
+        float previousY = static_cast<float>(GameConst::ServeY);
+        for (std::uint32_t tick = 0; tick <= 4; ++tick)
+        {
+            const GameStatePacket a = receiveState(first);
+            const GameStatePacket b = receiveState(second);
+            const Phase phase = tick == 0 ? Phase::Ready : Phase::Playing;
+            Check(std::memcmp(&a, &b, sizeof(a)) == 0 && a.tick == tick && a.phase == phase,
+                "both clients see the same ready frame and first four playing ticks");
+            Check(a.p[0].evil == (awakened == 0) && a.p[1].evil == (awakened == 1),
+                "only the first-stage loser is awakened, starting from the ready frame");
+            Check(a.p[0].x == GameConst::PlayerStartX[0] && a.p[1].x == GameConst::PlayerStartX[1] &&
+                a.p[0].y == GameConst::PlayerGroundY && a.p[1].y == GameConst::PlayerGroundY,
+                "player positions are reset and held keys do not carry over across stages");
+            Check(a.ball.x == GameConst::ServeX[side] && a.ball.vx == 0 && a.ball.spike == 0,
+                "the correct player serves vertically with no leftover spike");
+            Check(tick == 0 ? a.ball.y == GameConst::ServeY && a.ball.vy == GameConst::ServeVelocityY
+                            : a.ball.y > previousY && a.ball.vy > GameConst::ServeVelocityY,
+                "the ball starts at serve height and drops over subsequent ticks");
+            previousY = a.ball.y;
+        }
     };
-    receiveServeStart(0);
-    float previousBallY = static_cast<float>(GameConst::ServeY);
-    for (std::uint32_t tick = 1; tick <= 4; ++tick)
-    {
-        const auto firstState = receiveState(first);
-        const auto secondState = receiveState(second);
-        Check(firstState.tick == tick && firstState.phase == Phase::Playing &&
-            std::memcmp(&firstState, &secondState, sizeof(firstState)) == 0,
-            "both players receive the same completed ticks in order");
-        Check(firstState.p[0].x == GameConst::PlayerStartX[0] && firstState.p[1].x == GameConst::PlayerStartX[1] &&
-            firstState.ball.x == GameConst::ServeX[0] && firstState.ball.y > previousBallY,
-            "the packet includes both players and the updated ball position");
-        previousBallY = firstState.ball.y;
-    }
+    receiveServeStart(0, -1);
 
     join(lone, 13, "green");
     reply = receive(lone);
@@ -3931,10 +3933,13 @@ void JoinResultTest()
     };
     for (int stage = 1; stage <= GameConst::StageCount; ++stage)
     {
-        // Move both players away from the serve locations so each rally reaches the floor.
+        // The right player misses serves. Leaving the left player in place lets them return their serve.
+        const int awakened = stage == 2 ? 1 - firstStageWinner : -1;
+        const bool moveLeftPlayer = firstStageWinner == 1;
         InputPacket input; input.keys = LEFT;
-        SendBytes(first.value, reinterpret_cast<const char*>(&input), sizeof(input));
-        SendBytes(second.value, reinterpret_cast<const char*>(&input), sizeof(input));
+        if (moveLeftPlayer)
+            SendBytes(waiting.value, reinterpret_cast<const char*>(&input), sizeof(input));
+        SendBytes(matched.value, reinterpret_cast<const char*>(&input), sizeof(input));
         const ULONGLONG deadline = GetTickCount64() + 20000;
         int winner = -1;
         bool walkFrameReceived = false;
@@ -3952,7 +3957,7 @@ void JoinResultTest()
             {
                 StageOverPacket result;
                 std::memcpy(&result, bytes.data(), sizeof(result));
-                Check(result.stage == stage && result.winner == (stage == 1 ? 1 : 0),
+                Check(result.stage == stage && result.winner == (stage == 1 ? firstStageWinner : 0),
                     "natural floor scores produce the expected stage winner");
                 winner = result.winner;
             }
@@ -3968,13 +3973,13 @@ void JoinResultTest()
                     nextServe = -1;
                 }
                 lastState = state;
-                Check(state.p[0].evil == (stage == 2 ? 1 : 0) && state.p[1].evil == 0,
+                Check(state.p[0].evil == (awakened == 0) && state.p[1].evil == (awakened == 1),
                     "only the first-stage loser awakens in the actual second stage");
                 for (int side = 0; side < GameConst::PlayerCount; ++side)
                 {
                     const int distance = GameConst::PlayerStartX[side] - state.p[side].x;
                     if (moved[side] || distance == 0) continue;
-                    Check(distance == (stage == 2 && side == 0 ? 15 : 10),
+                    Check(distance == (side == awakened ? 15 : 10),
                         "both clients receive the exact first movement step for normal and awakened players");
                     moved[side] = true;
                 }
@@ -3998,7 +4003,7 @@ void JoinResultTest()
             else Check(header.type == PacketType::EVENT, "stage frames contain state, events or scores before the result");
         }
         Check(walkFrameReceived, "both TCP peers receive changing player frames from the room");
-        Check(moved[0] && moved[1], "both players move in each stage");
+        Check(moved[0] == moveLeftPlayer && moved[1], "only players sending movement input move");
         Check(finalState.phase == (stage == GameConst::StageCount ? Phase::GameOver : Phase::StageOver) &&
             finalState.p[winner].action == Action::Win && finalState.p[1 - winner].action == Action::Lose &&
             finalState.p[0].frame == 0 && finalState.p[1].frame == 0,
@@ -4006,19 +4011,21 @@ void JoinResultTest()
         if (stage == 1)
         {
             NextStagePacket ready;
-            SendBytes(first.value, reinterpret_cast<const char*>(&ready), sizeof(ready));
-            SendBytes(first.value, reinterpret_cast<const char*>(&ready), sizeof(ready));
-            FD_ZERO(&readSet); FD_SET(first.value, &readSet);
+            Socket& readyFirst = firstStageWinner == 0 ? matched : waiting;
+            Socket& readySecond = firstStageWinner == 0 ? waiting : matched;
+            SendBytes(readyFirst.value, reinterpret_cast<const char*>(&ready), sizeof(ready));
+            SendBytes(readyFirst.value, reinterpret_cast<const char*>(&ready), sizeof(ready));
+            FD_ZERO(&readSet); FD_SET(readyFirst.value, &readSet);
             const timeval brief{0, 30000};
             Check(select(0, &readSet, nullptr, nullptr, &brief) == 0,
                 "the room does not start stage two after one client repeats readiness");
-            SendBytes(second.value, reinterpret_cast<const char*>(&ready), sizeof(ready));
+            SendBytes(readySecond.value, reinterpret_cast<const char*>(&ready), sizeof(ready));
             const auto bytes = receivePair();
             GameStartPacket start;
             std::memcpy(&start, bytes.data(), sizeof(start));
             Check(start.type == PacketType::GAME_START && start.stage == 2 && start.serveSide == winner,
                 "both NEXT_STAGE requests advance the real room loop with the winner serving");
-            receiveServeStart(winner);
+            receiveServeStart(winner, 1 - winner);
         }
         else
         {
@@ -4031,7 +4038,8 @@ void JoinResultTest()
     }
     running.Finish();
     std::cout << "PASS: JOIN_RESULT, GAME_START and matching GAME_STATE ticks for two TCP clients\n";
-    std::cout << "PASS: full room loop, stage-two movement speeds, readiness and final result over TCP\n";
+    std::cout << "PASS: stage-one winner P" << firstStageWinner + 1
+        << " serves stage two, only the loser awakens, and both clients reach the final result over TCP\n";
 }
 
 void RoomRemoveTest()
@@ -4159,7 +4167,8 @@ int main(int argc, char** argv)
         RoomGameOverTest();
         RoomNextStageTest();
         RoomEventsBroadcastTest();
-        JoinResultTest();
+        JoinResultTest(1);
+        JoinResultTest(0);
         GameStateSnapshotTest();
         ProtocolTest(); FragmentedTest(); CoalescedTest(); ShortAndInvalidTest();
         ClientFailureTest(); GameClientJoinTest(); GameClientInputTest(); GameClientTimerTest(); GameClientNetEventTest();
