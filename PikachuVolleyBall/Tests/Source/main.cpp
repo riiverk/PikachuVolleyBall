@@ -2671,9 +2671,9 @@ struct HiddenChatPlayer
             delete[] reinterpret_cast<char*>(message.lParam);
         DestroyWindow(window);
     }
-    NetEventResult Receive(PacketType expected)
+    NetEventResult Receive(PacketType expected, std::chrono::milliseconds timeout = std::chrono::seconds(3))
     {
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+        const auto deadline = std::chrono::steady_clock::now() + timeout;
         while (std::chrono::steady_clock::now() < deadline)
         {
             MSG message{};
@@ -3215,6 +3215,94 @@ void GameClientFinalResultTest()
                     "leaving clears the result and returns to the connect scene");
             }
     std::cout << "PASS: final GAME_OVER TCP handling for both identities, winners, normal/quit, late packets, input, chat and connection loss\n";
+}
+
+void GameClientQuitIntegrationTest()
+{
+    Server server;
+    Check(server.InitServer(0), "start the real server for the forfeit integration test");
+    AcceptRunner running(server);
+    HiddenChatPlayer first, second;
+
+    const auto join = [&](HiddenChatPlayer& player, const wchar_t* name) {
+        Check(player.client.ConnectAndJoin(L"127.0.0.1", L"42", name, server.GetPort()) == JoinRequestResult::Sent,
+            "send a room join through the actual game client");
+    };
+    const auto start = [](HiddenChatPlayer& player) {
+        Check(player.Receive(PacketType::JOIN_RESULT) == NetEventResult::Matched &&
+            player.Receive(PacketType::GAME_START) == NetEventResult::GameStarted &&
+            player.client.StartRendering(player.window), "the matched client starts rendering the live game");
+    };
+
+    for (const bool resetWhileWaiting : {false, true})
+    {
+        join(first, L"first");
+        Check(first.Receive(PacketType::JOIN_RESULT) == NetEventResult::Waiting, "the first player takes seat zero");
+        Socket rawPeer;
+        if (resetWhileWaiting)
+        {
+            rawPeer.value = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+            sockaddr_in address{};
+            address.sin_family = AF_INET;
+            address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+            address.sin_port = htons(server.GetPort());
+            Check(rawPeer.value != INVALID_SOCKET &&
+                connect(rawPeer.value, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0,
+                "connect a peer whose TCP socket can be reset without sending LEAVE");
+            JoinRoomPacket request;
+            request.roomNo = 42;
+            std::memcpy(request.nickname, "second", sizeof("second"));
+            SendBytes(rawPeer.value, reinterpret_cast<const char*>(&request), sizeof(request));
+        }
+        else join(second, L"second");
+
+        start(first);
+        HiddenChatPlayer& survivor = resetWhileWaiting ? first : second;
+        if (resetWhileWaiting)
+        {
+            first.client.OnKey(WM_KEYDOWN, VK_LEFT);
+            InputPacket move;
+            move.keys = LEFT;
+            SendBytes(rawPeer.value, reinterpret_cast<const char*>(&move), sizeof(move));
+            Check(first.Receive(PacketType::STAGE_OVER, std::chrono::seconds(15)) == NetEventResult::StageEnded &&
+                first.client.GetStageResult().winner == 1 && first.client.RequestNextStage(),
+                "the first-stage loser is already ready when the peer disconnects");
+            const linger reset{1, 0};
+            Check(setsockopt(rawPeer.value, SOL_SOCKET, SO_LINGER, reinterpret_cast<const char*>(&reset), sizeof(reset)) == 0 &&
+                closesocket(std::exchange(rawPeer.value, INVALID_SOCKET)) == 0, "reset the peer socket during readiness");
+        }
+        else
+        {
+            start(second);
+            first.client.Disconnect();
+            Check(first.client.GetScene() == Scene::Connect && !first.client.IsConnected(),
+                "the client sending LEAVE returns to the connection screen");
+        }
+
+        const auto stageScores = survivor.client.GetStageResult().scores;
+        Check(survivor.Receive(PacketType::GAME_OVER) == NetEventResult::GameEnded &&
+            survivor.client.GetScene() == Scene::Result && survivor.client.OnTimer() &&
+            !survivor.client.RequestNextStage(), "the survivor renders the final result and cannot advance the stage");
+        const FinalResult& result = survivor.client.GetFinalResult();
+        const int expectedWinner = resetWhileWaiting ? 0 : 1;
+        Check(result.reason == GameOverReason::Quit && result.stage == 1 && result.winner == expectedWinner &&
+            result.myIndex == expectedWinner && result.names[0] == L"first" && result.names[1] == L"second",
+            "only the remaining player wins by forfeit and both nicknames are preserved");
+        if (resetWhileWaiting)
+            Check(stageScores[1] == GameConst::WinningScore && result.scores == stageScores,
+                "the forfeit leaves the completed stage scores intact");
+        Check(!HasNetEvent(survivor.window), "the finished room has no pending duplicate result");
+
+        survivor.client.Disconnect();
+        WaitUntil([&] { return server.GetClientCount() == 0; }, "both sessions are removed after the survivor leaves");
+        join(first, L"new player");
+        Check(first.Receive(PacketType::JOIN_RESULT) == NetEventResult::Waiting &&
+            first.client.GetFinalResult().winner == NO_PLAYER, "the same room number opens a fresh waiting room");
+        first.client.Disconnect();
+        WaitUntil([&] { return server.GetClientCount() == 0; }, "the reopened empty room is removed");
+    }
+    running.Finish();
+    std::cout << "PASS: live LEAVE and readiness reset reach the forfeit screen and allow room reuse\n";
 }
 
 void GameClientChatTest()
@@ -4420,6 +4508,7 @@ int main(int argc, char** argv)
         WaitingRoomIdentityTest(); ChatSendTest(); RoomChatTest(); GameClientChatTest(); GameClientStageScreenTest(); GameClientFinalResultTest();
         SessionDisconnectTest();
         RoomQuitTest();
+        GameClientQuitIntegrationTest();
         RoomQuitSuppressionTest();
         RoomStageOverTest();
         RoomGameOverTest();
