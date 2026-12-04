@@ -877,6 +877,62 @@ void StageBackgroundRenderTest()
     std::cout << "PASS: stage-two sky/mountain inversion, original foreground colors and stage-one restoration\n";
 }
 
+void CloudAnimationRenderTest()
+{
+    const HWND window = CreateWindowExW(0, L"STATIC", nullptr, WS_POPUP,
+        0, 0, 580, 415, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    Check(window != nullptr, "create a hidden cloud-animation target");
+    Renderer renderer, reference;
+    Check(renderer.Initialize(window) && reference.Initialize(window), "load the original cloud sprite");
+    GameStatePacket state;
+    state.phase = Phase::GameOver;
+    state.p[0].x = state.p[1].x = -1000;
+    const auto sky = [&](const Renderer& source)
+    {
+        std::vector<COLORREF> pixels;
+        for (int y = 0; y < 445; y += 8)
+            for (int x = 0; x < GameConst::WindowWidth; x += 8)
+                pixels.push_back(RendererTestAccess::Pixel(source, x, y));
+        return pixels;
+    };
+    renderer.Render(state);
+    const auto initial = sky(renderer);
+    const COLORREF cloudCenter = RendererTestAccess::Pixel(renderer, 149, 176);
+    renderer.Render(state, {}, 0, nullptr, nullptr, 1, 160);
+    const auto at160 = sky(renderer);
+    Check(at160 != initial && RendererTestAccess::Pixel(renderer, 169, 176) == cloudCenter,
+        "original cloud pixels move right with elapsed client time");
+    state.tick = UINT32_MAX;
+    renderer.Render(state, {}, 0, nullptr, nullptr, 1, 160);
+    Check(sky(renderer) == at160, "server tick values do not change cloud positions");
+    state.tick = 0;
+    renderer.Render(state, {}, 0, nullptr, nullptr, 1, 160);
+    Check(sky(renderer) == at160, "a server tick reset does not restart the cloud animation");
+    renderer.Render(state, {}, 0, nullptr, nullptr, 1, 320);
+    reference.Render(state, {}, 0, nullptr, nullptr, 1, 320);
+    Check(sky(renderer) == sky(reference) && RendererTestAccess::Pixel(renderer, 189, 176) == cloudCenter,
+        "skipped and extra redraws reach the same cloud positions at the same time");
+    constexpr std::uint64_t cycleMs = (GameConst::WindowWidth + 96) * GameConst::TickMs;
+    renderer.Render(state, {}, 0, nullptr, nullptr, 1, cycleMs);
+    Check(sky(renderer) == initial, "clouds wrap completely offscreen before entering from the left again");
+    renderer.Render(state, {}, 0, nullptr, nullptr, 1, cycleMs * 10000000000ULL + 160);
+    Check(sky(renderer) == at160, "long-running cloud clocks stay in range without overflowing");
+    renderer.Render(state, {}, 0, nullptr, nullptr, 2, 160);
+    Check(RendererTestAccess::Pixel(renderer, 169, 176) == cloudCenter,
+        "a stage/background change preserves the cloud position and sprite colors");
+    for (const Phase phase : {Phase::Ready, Phase::ServeWait, Phase::StageOver, Phase::GameOver})
+    {
+        state.phase = phase;
+        state.ball.x = -1000;
+        renderer.Render(state, {}, 0, nullptr, nullptr, 2, 320);
+        const auto before = sky(renderer);
+        renderer.Render(state, {}, 0, nullptr, nullptr, 2, 480);
+        Check(sky(renderer) != before, "clouds continue through waiting and result phases without a new server state");
+    }
+    renderer.Shutdown(); reference.Shutdown(); DestroyWindow(window);
+    std::cout << "PASS: cloud sprites, local time, frame independence, wrapping, long uptime and stage/result continuity\n";
+}
+
 void AwakeningWarningRenderTest()
 {
     const HWND window = CreateWindowExW(0, L"STATIC", nullptr, WS_POPUP,
@@ -2409,11 +2465,18 @@ void GameClientTimerTest()
         Renderer reference;
         Check(reference.Initialize(window.handle), "initialize a reference scoreboard");
         reference.Render(state, {2, 3});
+        int checked = 0;
         for (const int edge : {50, GameConst::WindowWidth - 50 - 64})
             for (int y = 50; y < 114; y += 4)
                 for (int x = edge; x < edge + 64; x += 4)
-                    Check(pixel(x, y) == RendererTestAccess::Pixel(reference, x, y),
-                        "the timer displays both received scores using the correct digit sprites");
+                {
+                    const COLORREF expected = RendererTestAccess::Pixel(reference, x, y);
+                    // Compare opaque digit pixels; scenery advances on the client's own clock.
+                    if (expected != RGB(255, 0, 0) && expected != RGB(0, 0, 0)) continue;
+                    Check(pixel(x, y) == expected, "the timer displays both received scores using the correct digit sprites");
+                    ++checked;
+                }
+        Check(checked > 16, "both score sprites have enough opaque samples");
     }
 
     const auto resultPixels = [&](int side)
@@ -2804,6 +2867,17 @@ void GameClientStageScreenTest()
     player.panel.Show(true);
     Check(player.client.OnTimer() && IsWindowEnabled(GetDlgItem(player.window, StageOverScreen::NextButton)),
         "the stage overlay renders even if no final state snapshot was received");
+    const auto skyPixels = [&]
+    {
+        std::vector<COLORREF> pixels;
+        for (int y = 0; y < 120; y += 8)
+            for (int x = 0; x < GameConst::WindowWidth; x += 8)
+                pixels.push_back(GameClientTestAccess::Pixel(player.client, x, y));
+        return pixels;
+    };
+    const auto firstSky = skyPixels();
+    WaitUntil([&] { return player.client.OnTimer() && skyPixels() != firstSky; },
+        "the real client keeps clouds moving on a frozen stage-result snapshot");
     for (const auto size : {std::pair{1160, 830}, std::pair{446, 692}})
     {
         MoveWindow(player.window, 0, 0, size.first, size.second, FALSE);
@@ -4144,7 +4218,7 @@ int main(int argc, char** argv)
     {
         GameWorldScoreTest();
         GameWorldEventsTest();
-        GameClientSceneTest(); RendererInitializationTest(); RendererFrameTest(); StageBackgroundRenderTest(); AwakeningWarningRenderTest(); FinalResultRenderTest();
+        GameClientSceneTest(); RendererInitializationTest(); RendererFrameTest(); StageBackgroundRenderTest(); CloudAnimationRenderTest(); AwakeningWarningRenderTest(); FinalResultRenderTest();
         ChatPanelLayoutTest();
         ServerConnectTest(); ServerAcceptTest();
     }

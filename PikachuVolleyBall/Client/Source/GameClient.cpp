@@ -92,6 +92,7 @@ JoinRequestResult GameClient::ConnectAndJoin(const wchar_t* address, const wchar
     }
     input_.Reset();
     joinedNickname_ = nickname;
+    sceneryStartedAt_ = GetTickCount64();
     return JoinRequestResult::Sent;
 }
 
@@ -105,6 +106,7 @@ void GameClient::Disconnect()
     scores_.fill(0);
     playerIndex_ = NO_PLAYER;
     stage_ = 0;
+    sceneryStartedAt_ = 0;
     stageResult_ = {};
     finalResult_ = {};
     readyKeyDown_ = false;
@@ -478,6 +480,6 @@ bool GameClient::OnTimer()
     }
     renderedPhase_ = state.phase;
     renderer_.Render(state, scores_, GameConst::ChatPanelHeight, scene_ == Scene::StageOver ? &stageResult_ : nullptr,
-        scene_ == Scene::Result ? &finalResult_ : nullptr, stage_);
+        scene_ == Scene::Result ? &finalResult_ : nullptr, stage_, GetTickCount64() - sceneryStartedAt_);
     return true;
 }

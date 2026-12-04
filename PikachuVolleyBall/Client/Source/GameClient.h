@@ -62,6 +62,7 @@ private:
     bool readyKeyDown_ = false;
     Phase renderedPhase_ = Phase::Ready;
     ULONGLONG resultStartedAt_ = 0;
+    ULONGLONG sceneryStartedAt_ = 0;
     bool chatting_ = false;
     std::wstring joinedNickname_;
     std::array<std::wstring, GameConst::PlayerCount> nicknames_;

@@ -59,7 +59,7 @@ void DrawScore(HDC target, HDC atlas, std::uint8_t score, int edge, bool alignRi
     }
 }
 
-void DrawCourt(HDC target, HDC atlas, std::uint32_t tick, std::uint8_t stage)
+void DrawCourt(HDC target, HDC atlas, std::uint64_t sceneryTimeMs, std::uint8_t stage)
 {
     constexpr int tile = 50;
     constexpr int mountainTop = 500;
@@ -88,10 +88,12 @@ void DrawCourt(HDC target, HDC atlas, std::uint32_t tick, std::uint8_t stage)
 
     constexpr int cloudWidth = 96;
     constexpr int cloudTravel = GameConst::WindowWidth + cloudWidth;
+    // Original clouds move 1-5 logical pixels per 16ms, independent of server snapshots.
+    const auto cloudStep = (sceneryTimeMs / GameConst::TickMs) % cloudTravel;
     for (int cloud = 0; cloud < 7; ++cloud)
     {
-        const int speed = 1 + cloud % 3;
-        const int x = (cloud * 197 + static_cast<int>(tick % cloudTravel) * speed) % cloudTravel - cloudWidth;
+        const int speed = 1 + cloud % 5;
+        const int x = (cloud * 197 + static_cast<int>(cloudStep) * speed) % cloudTravel - cloudWidth;
         const int y = 55 + (cloud * 97) % 330;
         DrawSprite(target, atlas, Cloud, x, y, cloudWidth, 48);
     }
@@ -468,7 +470,8 @@ void Renderer::DrawSpikeTrail()
 }
 
 void Renderer::Render(const GameStatePacket& state, std::array<std::uint8_t, GameConst::PlayerCount> scores,
-    int bottomInset, const StageResult* result, const FinalResult* finalResult, std::uint8_t stage)
+    int bottomInset, const StageResult* result, const FinalResult* finalResult, std::uint8_t stage,
+    std::uint64_t sceneryTimeMs)
 {
     if (!window_) return;
     RECT client{};
@@ -478,7 +481,7 @@ void Renderer::Render(const GameStatePacket& state, std::array<std::uint8_t, Gam
 
     UpdateBallRotation(state);
     UpdateSpikeTrail(state);
-    DrawCourt(backBufferDC_, spriteDC_, state.tick, stage);
+    DrawCourt(backBufferDC_, spriteDC_, sceneryTimeMs, stage);
     const bool showFinal = finalResult && finalResult->winner < GameConst::PlayerCount &&
         finalResult->myIndex < GameConst::PlayerCount;
     if (showFinal) DrawFinalResult(*finalResult, state);
