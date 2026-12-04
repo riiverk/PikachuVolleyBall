@@ -42,19 +42,19 @@ void moveSlide()
 			p1.slideCnt = 0;
 			isSlide_Left_1 = false;
 		}
-		if (p1.slideCnt > 16)
+		if (p1.slideCnt > GameConst::SlideGroundFrames)
 		{
-			if (p1.slideCnt > 30) p1.y -= 3;
-			else p1.y += 2;
-			if (p1.slideCnt > 25)
+			if (p1.slideCnt > GameConst::SlideRiseThreshold) p1.y += GameConst::SlideRiseStepY;
+			else p1.y += GameConst::SlideDropStepY;
+			if (p1.slideCnt > GameConst::SlideFastThreshold)
 			{
-				if (p1.x > -7)
-					p1.x -= 14;
+				if (p1.x > GameConst::SlideMinX[0])
+					p1.x -= GameConst::SlideFastSpeed;
 			}
 			else
 			{
-				if (p1.x > -7)
-					p1.x -= 7;
+				if (p1.x > GameConst::SlideMinX[0])
+					p1.x -= GameConst::SlideSlowSpeed;
 			}
 		}
 		else p1.y = GameConst::PlayerGroundY;
@@ -66,19 +66,19 @@ void moveSlide()
 			p2.slideCnt = 0;
 			isSlide_Left_2 = false;
 		}
-		if (p2.slideCnt > 16)
+		if (p2.slideCnt > GameConst::SlideGroundFrames)
 		{
-			if (p2.slideCnt > 30) p2.y -= 3;
-			else p2.y += 2;
-			if (p2.slideCnt > 25)
+			if (p2.slideCnt > GameConst::SlideRiseThreshold) p2.y += GameConst::SlideRiseStepY;
+			else p2.y += GameConst::SlideDropStepY;
+			if (p2.slideCnt > GameConst::SlideFastThreshold)
 			{
-				if (p2.x > 577)
-					p2.x -= 14;
+				if (p2.x > GameConst::SlideMinX[1])
+					p2.x -= GameConst::SlideFastSpeed;
 			}
 			else
 			{
-				if (p2.x > 577)
-					p2.x -= 7;
+				if (p2.x > GameConst::SlideMinX[1])
+					p2.x -= GameConst::SlideSlowSpeed;
 			}
 		}
 		else p2.y = GameConst::PlayerGroundY;
@@ -90,19 +90,19 @@ void moveSlide()
 			p1.slideCnt = 0;
 			isSlide_Right_1 = false;
 		}
-		if (p1.slideCnt > 16)
+		if (p1.slideCnt > GameConst::SlideGroundFrames)
 		{
-			if (p1.slideCnt > 30) p1.y -= 3;
-			else p1.y += 2;
-			if (p1.slideCnt > 25)
+			if (p1.slideCnt > GameConst::SlideRiseThreshold) p1.y += GameConst::SlideRiseStepY;
+			else p1.y += GameConst::SlideDropStepY;
+			if (p1.slideCnt > GameConst::SlideFastThreshold)
 			{
-				if (p1.x < 381)
-					p1.x += 14;
+				if (p1.x < GameConst::SlideMaxX[0])
+					p1.x += GameConst::SlideFastSpeed;
 			}
 			else
 			{
-				if (p1.x < 381)
-					p1.x += 7;
+				if (p1.x < GameConst::SlideMaxX[0])
+					p1.x += GameConst::SlideSlowSpeed;
 			}
 		}
 		else p1.y = GameConst::PlayerGroundY;
@@ -114,19 +114,19 @@ void moveSlide()
 			p2.slideCnt = 0;
 			isSlide_Right_2 = false;
 		}
-		if (p2.slideCnt > 16)
+		if (p2.slideCnt > GameConst::SlideGroundFrames)
 		{
-			if (p2.slideCnt > 30) p2.y -= 3;
-			else p2.y += 2;
-			if (p2.slideCnt > 25)
+			if (p2.slideCnt > GameConst::SlideRiseThreshold) p2.y += GameConst::SlideRiseStepY;
+			else p2.y += GameConst::SlideDropStepY;
+			if (p2.slideCnt > GameConst::SlideFastThreshold)
 			{
-				if (p2.x < 986)
-					p2.x += 14;
+				if (p2.x < GameConst::SlideMaxX[1])
+					p2.x += GameConst::SlideFastSpeed;
 			}
 			else
 			{
-				if (p2.x < 986)
-					p2.x += 7;
+				if (p2.x < GameConst::SlideMaxX[1])
+					p2.x += GameConst::SlideSlowSpeed;
 			}
 		}
 		else p2.y = GameConst::PlayerGroundY;

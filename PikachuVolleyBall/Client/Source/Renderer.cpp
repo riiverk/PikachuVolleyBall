@@ -32,8 +32,8 @@ constexpr Sprite BallTrail{382, 158, 40, 40};
 constexpr Sprite Warning{0, 0, 512, 512};
 
 constexpr int PlayerSpriteSize = 64;
-constexpr int PlayerSize = 170;
-constexpr int BallSize = GameConst::BallCollisionSize + GameConst::BallCollisionInset;
+using GameConst::PlayerSize;
+using GameConst::BallSize;
 constexpr int BallFrameCount = 5;
 
 bool SelectionFailed(HGDIOBJ object)
@@ -80,9 +80,9 @@ void DrawScore(HDC target, HDC atlas, std::uint8_t score, int edge, bool alignRi
 
 void DrawCourt(HDC target, HDC atlas, std::uint64_t sceneryTimeMs, std::uint8_t stage)
 {
-    constexpr int tile = 50;
-    constexpr int mountainTop = 500;
-    constexpr int groundTop = 647;
+    constexpr int tile = GameConst::CourtTileSize;
+    constexpr int mountainTop = GameConst::MountainTopY;
+    constexpr int groundTop = GameConst::GroundTopY;
     constexpr int rightEdgeX = GameConst::CourtRight - tile;
     // Match the original local game's second stage: invert sky/mountain colors only.
     const DWORD backgroundCopy = stage == 2 ? NOTSRCCOPY : SRCCOPY;
@@ -117,7 +117,7 @@ void DrawCourt(HDC target, HDC atlas, std::uint64_t sceneryTimeMs, std::uint8_t 
         DrawSprite(target, atlas, Cloud, x, y, cloudWidth, 48);
     }
 
-    constexpr int netWidth = GameConst::NetRight - GameConst::NetLeft;
+    constexpr int netWidth = GameConst::NetWidth;
     DrawSprite(target, atlas, NetTop, GameConst::NetLeft, GameConst::NetTop, netWidth, netWidth);
     for (int y = GameConst::NetTop + netWidth; y < GameConst::CourtBottom; y += netWidth)
         DrawSprite(target, atlas, Net, GameConst::NetLeft, y, netWidth, netWidth);
@@ -166,11 +166,10 @@ void DrawServeShadow(HDC target, HDC atlas, const BallState& ball)
     if (ball.spike || ball.vx != 0 ||
         (ball.x != GameConst::ServeX[0] && ball.x != GameConst::ServeX[1]) ||
         !(ball.vy >= GameConst::ServeVelocityY && ball.y >= GameConst::ServeY &&
-            ball.y <= GameConst::CourtBottom - GameConst::BallCollisionSize))
+            ball.y <= GameConst::BallFloorY))
         return;
 
-    constexpr float floorY = GameConst::CourtBottom - GameConst::BallCollisionSize;
-    const int width = 28 + static_cast<int>(52 * ball.y / floorY);
+    const int width = 28 + static_cast<int>(52 * ball.y / GameConst::BallFloorY);
     const int x = static_cast<int>(ball.x) + GameConst::BallCenterX - width / 2;
     DrawSprite(target, atlas, Shadow, x, GameConst::CourtBottom + 10, width, 12);
 }
@@ -464,7 +463,7 @@ void Renderer::UpdateSpikeTrail(const GameStatePacket& state)
 
 void Renderer::DrawSpikeTrail()
 {
-    constexpr double spacing = 40.0;
+    constexpr double spacing = GameConst::SpikeTrailSpacing;
     std::array<TrailPoint, 2> afterimages{};
     std::size_t count = 0;
     double travelled = 0.0;

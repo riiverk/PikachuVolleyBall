@@ -115,7 +115,7 @@ void GameWorld::UpdatePlayerFrames(const PlayerState (&previousPlayers)[GameCons
         {
             // The slide update has already consumed this tick from the remaining count.
             const int remaining = slideCount_[i];
-            player.frame = remaining >= 30 ? 0 : remaining >= 16 ? 1 : 2;
+            player.frame = remaining >= GameConst::SlideRiseThreshold ? 0 : remaining >= GameConst::SlideGroundFrames ? 1 : 2;
         }
         else if (player.action == Action::Idle || player.action == Action::Move || player.action != previous.action)
             player.frame = 0;
@@ -191,8 +191,7 @@ void GameWorld::UpdateBall(const PlayerState (&previousPlayers)[2])
 
 void GameWorld::CheckScore()
 {
-    constexpr float floorY = GameConst::CourtBottom - GameConst::BallCollisionSize;
-    if (state_.phase != Phase::Playing || state_.ball.y < floorY) return;
+    if (state_.phase != Phase::Playing || state_.ball.y < GameConst::BallFloorY) return;
 
     constexpr float netCenterX = (GameConst::NetLeft + GameConst::NetRight) / 2.0f;
     const float ballCenterX = state_.ball.x + GameConst::BallCenterX;
@@ -208,7 +207,7 @@ void GameWorld::CheckScore()
         return;
     }
 
-    state_.ball.y = floorY;
+    state_.ball.y = GameConst::BallFloorY;
     state_.ball.vx = 0;
     state_.ball.vy = 0;
     state_.ball.spike = 0;
