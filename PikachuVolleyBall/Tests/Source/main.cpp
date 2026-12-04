@@ -2810,6 +2810,12 @@ void ChatPanelLayoutTest()
 {
     HiddenChatPlayer player;
     ConnectScreen screen;
+    Check(screen.Create(player.window, GetModuleHandleW(nullptr)), "warm native connection form resources");
+    screen.ShowWaiting(player.window, false, 22, L"테스트");
+    screen.ShowConnect(player.window);
+    screen.Destroy(player.window);
+    GdiFlush();
+    const DWORD baseline = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
     Check(screen.Create(player.window, GetModuleHandleW(nullptr)), "create hidden connection and waiting forms");
     SetDlgItemTextW(player.window, ConnectScreen::RoomNumber, L"22");
     SetDlgItemTextW(player.window, ConnectScreen::Nickname, L"테스트");
@@ -2831,6 +2837,10 @@ void ChatPanelLayoutTest()
         Check(!IsWindowVisible(player.window), "layout verification never displays a window");
     }
     screen.Destroy(player.window);
+    GdiFlush();
+    const DWORD after = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
+    Check(after == baseline, ("connection forms release the menu background bitmap and font; before=" +
+        std::to_string(baseline) + ", after=" + std::to_string(after)).c_str());
     std::cout << "PASS: hidden native chat controls fit the waiting screen at normal and minimum window sizes\n";
 }
 

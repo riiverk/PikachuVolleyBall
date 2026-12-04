@@ -70,6 +70,25 @@
 
 자동 검증은 경기·각성·스파이크 잔상·스테이지 종료·최종 결과 화면을 실제로 그린 뒤 반복 재초기화, 일부 초기화 상태, 창 파괴 후 종료에서 프로세스의 GDI 객체 수가 기존 값으로 돌아오는지 검사한다.
 
+## 접속·대기 화면 배경
+
+접속·대기 화면은 `Client/Resources/images/menu_background.bmp`의 고해상도 하늘·언덕 배경을 사용한다. 그림은 비율을 유지해 영역을 채우고 HALFTONE으로 축소하며, 원래의 낮은 해상도 산·구름 스프라이트는 이 화면에서 사용하지 않는다. 피카츄·메뉴는 기존 그래픽을 유지하고 모래 코트에는 부드러운 색상 변화를 적용한다. 배경은 실행 파일에 비트맵 리소스로 포함되며 화면 종료 시 해제한다.
+
+배경은 내장 imagegen 도구로 생성한 이미지를 화질 손실 없이 RGB BMP로 변환했다. 생성 프롬프트:
+
+<details>
+<summary>배경 생성 프롬프트</summary>
+
+```text
+Use case: stylized-concept
+Asset type: production 2D volleyball game menu background, not a screenshot or UI mockup.
+Primary request: A beautiful clean panoramic countryside background that replaces an enlarged noisy pixel mountain strip. Wide 2.35:1 landscape composition, ideally 2048 by 864 pixels. Sunny soft blue sky with a few airy rounded white clouds in the upper corners, distant hazy blue-green mountain silhouettes, and gently overlapping lush green hills along the lower third. The hills should rise gently at the sides and leave the center visually calm behind a centered menu. Bring the green hill bases right to the bottom edge; no foreground ground plane is needed, because the game renders its golden sand court separately below this image.
+Style/medium: polished hand-painted 2D casual game background, anime-inspired landscape, smooth clean color transitions and soft organic contours, restrained outlines, cheerful and natural. Sky-blue, sage green, soft teal, warm sunlight; moderate saturation that complements yellow pixel-art Pikachu characters and a navy/cream/gold menu.
+Constraints: Background art only. No characters, no Pokemon, no balls, no volleyball net, no buildings, no UI, no cards, no text, no symbols, no logos, no watermark. No pixel art, no dithering, no checkerboard texture, no scanlines, no grain or noisy small texture. Not photorealistic. Do not depict a frame or device.
+```
+
+</details>
+
 ## 구조
 
 ```text

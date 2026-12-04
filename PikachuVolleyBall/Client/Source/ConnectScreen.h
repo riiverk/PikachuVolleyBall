@@ -22,7 +22,10 @@ public:
     void Destroy(HWND window);
 
 private:
+    friend struct ConnectScreenTestAccess;
+    void PaintContent(HDC dc, const RECT& client) const;
     HBITMAP sprites_ = nullptr;
+    HBITMAP backdrop_ = nullptr;
     HFONT font_ = nullptr;
     bool waiting_ = false;
 };
