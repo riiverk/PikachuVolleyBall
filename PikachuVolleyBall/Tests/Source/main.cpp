@@ -60,6 +60,27 @@ struct RendererTestAccess
     {
         return GetPixel(renderer.backBufferDC_, x, y);
     }
+    static bool CreatePartialResources(Renderer& renderer, HWND window)
+    {
+        const HDC dc = GetDC(window);
+        if (!dc) return false;
+        renderer.backBufferDC_ = CreateCompatibleDC(dc);
+        renderer.backBuffer_ = CreateCompatibleBitmap(dc, 8, 8);
+        if (renderer.backBufferDC_ && renderer.backBuffer_)
+            renderer.originalBackBuffer_ = SelectObject(renderer.backBufferDC_, renderer.backBuffer_);
+        renderer.spriteDC_ = CreateCompatibleDC(dc);
+        renderer.spriteSheet_ = CreateCompatibleBitmap(dc, 8, 8);
+        renderer.originalSprite_ = HGDI_ERROR; // Model a failed bitmap selection.
+        renderer.shade_ = CreateCompatibleBitmap(dc, 1, 1); // Allocated before its DC exists.
+        renderer.warning_ = CreateCompatibleBitmap(dc, 8, 8);
+        ReleaseDC(window, dc);
+        LOGFONTW font{}; font.lfHeight = -18;
+        renderer.resultFonts_[0] = CreateFontIndirectW(&font);
+        renderer.finalFonts_[0] = CreateFontIndirectW(&font);
+        return renderer.backBufferDC_ && renderer.backBuffer_ && renderer.originalBackBuffer_ &&
+            renderer.originalBackBuffer_ != HGDI_ERROR && renderer.spriteDC_ && renderer.spriteSheet_ &&
+            renderer.shade_ && renderer.warning_ && renderer.resultFonts_[0] && renderer.finalFonts_[0];
+    }
     // Optional offscreen evidence; never reads the desktop or displays a window.
     static bool SaveFinalFrame(Renderer& renderer, const FinalResultScreen& screen, const std::filesystem::path& path)
     {
@@ -670,8 +691,75 @@ void RendererInitializationTest()
     }
     GdiFlush();
     Check(GetGuiResources(process, GR_GDIOBJECTS) == baseline, "destruction releases the renderer's GDI objects");
+    const auto renderScenes = [](Renderer& renderer)
+    {
+        GameStatePacket state;
+        state.phase = Phase::Playing;
+        state.p[0].x = 100; state.p[0].y = 520; state.p[0].evil = 1;
+        state.p[1].x = 900; state.p[1].y = 520;
+        state.ball = {380, 280, 300, -200, 1};
+        for (int frame = 0; frame < 3; ++frame)
+        {
+            state.tick = frame;
+            state.ball.x += 50;
+            renderer.Render(state, {5, 3}, 0, nullptr, nullptr, 2, frame * 160);
+        }
+        StageResult stage{2, 0, 0, {5, 3}, {L"경준", L"상대"}};
+        state.phase = Phase::StageOver;
+        renderer.Render(state, {5, 3}, 0, &stage, nullptr, 2, 640);
+        FinalResult finalResult{2, 0, 0, {5, 3}, {L"경준", L"상대"}, GameOverReason::Normal};
+        state.phase = Phase::GameOver;
+        renderer.Render(state, {5, 3}, 0, nullptr, &finalResult, 2, 800);
+    };
+    // Warm all text and drawing paths before comparing process-wide handle counts.
+    {
+        Renderer renderer;
+        Check(renderer.Initialize(window), "warm the complete renderer lifecycle");
+        renderScenes(renderer);
+    }
+    GdiFlush();
+    const DWORD renderedBaseline = GetGuiResources(process, GR_GDIOBJECTS);
+    for (int pass = 0; pass < 8; ++pass)
+    {
+        {
+            Renderer renderer;
+            Check(renderer.Initialize(window), "initialize a repeated render session");
+            renderScenes(renderer);
+            if (pass % 2 == 0)
+            {
+                renderer.Shutdown(); renderer.Shutdown();
+                GdiFlush();
+                Check(GetGuiResources(process, GR_GDIOBJECTS) == renderedBaseline, "explicit repeated shutdown releases rendered GDI objects");
+                Check(renderer.Initialize(window), "reinitialize after drawing result fonts and effects");
+                renderScenes(renderer);
+            }
+        }
+        GdiFlush();
+        Check(GetGuiResources(process, GR_GDIOBJECTS) == renderedBaseline,
+            "gameplay, warning, spike trails and both result screens leave no GDI growth between sessions");
+    }
+    {
+        Renderer renderer;
+        Check(RendererTestAccess::CreatePartialResources(renderer, window), "allocate an incomplete set of GDI resources");
+        renderer.Shutdown(); renderer.Shutdown();
+        GdiFlush();
+        Check(GetGuiResources(process, GR_GDIOBJECTS) == renderedBaseline,
+            "partial initialization and a failed selection release all owned handles");
+        Check(renderer.Initialize(window), "normal initialization works after partial cleanup");
+        renderScenes(renderer);
+        const HWND replacement = CreateWindowExW(0, L"STATIC", nullptr, WS_POPUP,
+            0, 0, 400, 300, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+        Check(replacement && renderer.Initialize(replacement), "rebind the renderer to another hidden window");
+        renderScenes(renderer);
+        DestroyWindow(replacement);
+        renderer.Shutdown();
+    }
+    GdiFlush();
+    Check(GetGuiResources(process, GR_GDIOBJECTS) == renderedBaseline,
+        "renderer shutdown also releases resources after its target window is destroyed");
     DestroyWindow(window);
     std::cout << "PASS: renderer initialization, shutdown and GDI resource ownership\n";
+    std::cout << "PASS: rendered GDI lifecycle, repeated reinitialization, partial failure and destroyed-window cleanup\n";
 }
 
 void RendererFrameTest()

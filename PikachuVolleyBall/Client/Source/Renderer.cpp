@@ -36,6 +36,25 @@ constexpr int PlayerSize = 170;
 constexpr int BallSize = GameConst::BallCollisionSize + GameConst::BallCollisionInset;
 constexpr int BallFrameCount = 5;
 
+bool SelectionFailed(HGDIOBJ object)
+{
+    return !object || object == HGDI_ERROR;
+}
+
+void ReleaseBitmapSurface(HDC& dc, HBITMAP& bitmap, HGDIOBJ& previous)
+{
+    if (dc)
+    {
+        if (!SelectionFailed(previous)) SelectObject(dc, previous);
+        // Releasing the DC first also unselects its bitmap after partial initialization.
+        DeleteDC(dc);
+    }
+    if (bitmap) DeleteObject(bitmap);
+    dc = nullptr;
+    bitmap = nullptr;
+    previous = nullptr;
+}
+
 void DrawSprite(HDC target, HDC source, const Sprite& sprite, int x, int y, int width, int height)
 {
     TransparentBlt(target, x, y, width, height, source,
@@ -207,7 +226,8 @@ bool Renderer::Initialize(HWND window)
     originalSprite_ = SelectObject(spriteDC_, spriteSheet_);
     originalMirroredSprite_ = SelectObject(mirroredSpriteDC_, mirroredSprite_);
     originalShade_ = SelectObject(shadeDC_, shade_);
-    if (!originalBackBuffer_ || !originalSprite_ || !originalMirroredSprite_ || !originalShade_)
+    if (SelectionFailed(originalBackBuffer_) || SelectionFailed(originalSprite_) ||
+        SelectionFailed(originalMirroredSprite_) || SelectionFailed(originalShade_))
     {
         Shutdown();
         return false;
@@ -251,7 +271,7 @@ void Renderer::DrawAwakeningWarning(const PlayerState& player, int side)
     const int x = std::clamp(player.x + (side == 0 ? 100 : 20), 0, GameConst::WindowWidth - size);
     const int y = std::clamp(player.y - 40, 0, GameConst::WindowHeight - size);
     const HGDIOBJ previous = SelectObject(spriteDC_, warning_);
-    if (!previous || previous == HGDI_ERROR) return;
+    if (SelectionFailed(previous)) return;
     DrawSprite(backBufferDC_, spriteDC_, Warning, x, y, size, size);
     SelectObject(spriteDC_, previous);
 }
@@ -520,19 +540,12 @@ void Renderer::Render(const GameStatePacket& state, std::array<std::uint8_t, Gam
 
 void Renderer::Shutdown()
 {
-    if (originalBackBuffer_) SelectObject(backBufferDC_, originalBackBuffer_);
-    if (originalSprite_) SelectObject(spriteDC_, originalSprite_);
-    if (originalMirroredSprite_) SelectObject(mirroredSpriteDC_, originalMirroredSprite_);
-    if (originalShade_) SelectObject(shadeDC_, originalShade_);
-    if (backBufferDC_) DeleteDC(backBufferDC_);
-    if (spriteDC_) DeleteDC(spriteDC_);
-    if (mirroredSpriteDC_) DeleteDC(mirroredSpriteDC_);
-    if (backBuffer_) DeleteObject(backBuffer_);
-    if (spriteSheet_) DeleteObject(spriteSheet_);
+    ReleaseBitmapSurface(backBufferDC_, backBuffer_, originalBackBuffer_);
+    ReleaseBitmapSurface(spriteDC_, spriteSheet_, originalSprite_);
+    ReleaseBitmapSurface(mirroredSpriteDC_, mirroredSprite_, originalMirroredSprite_);
+    ReleaseBitmapSurface(shadeDC_, shade_, originalShade_);
     if (warning_) DeleteObject(warning_);
-    if (mirroredSprite_) DeleteObject(mirroredSprite_);
-    if (shadeDC_) DeleteDC(shadeDC_);
-    if (shade_) DeleteObject(shade_);
+    warning_ = nullptr;
     for (HFONT font : resultFonts_) if (font) DeleteObject(font);
     resultFonts_.fill(nullptr);
     for (HFONT font : finalFonts_) if (font) DeleteObject(font);
@@ -545,17 +558,4 @@ void Renderer::Shutdown()
     spikeTrailCount_ = 0;
     lastSpikeTick_ = 0;
     window_ = nullptr;
-    backBufferDC_ = nullptr;
-    backBuffer_ = nullptr;
-    originalBackBuffer_ = nullptr;
-    spriteDC_ = nullptr;
-    spriteSheet_ = nullptr;
-    originalSprite_ = nullptr;
-    warning_ = nullptr;
-    mirroredSpriteDC_ = nullptr;
-    mirroredSprite_ = nullptr;
-    originalMirroredSprite_ = nullptr;
-    shadeDC_ = nullptr;
-    shade_ = nullptr;
-    originalShade_ = nullptr;
 }
