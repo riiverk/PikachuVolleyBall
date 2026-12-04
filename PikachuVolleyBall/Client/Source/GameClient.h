@@ -30,6 +30,8 @@ public:
     bool RequestNextStage();
     const StageResult& GetStageResult() const { return stageResult_; }
     const FinalResult& GetFinalResult() const { return finalResult_; }
+    int GetRoomNumber() const { return joinedRoomNumber_; }
+    const std::wstring& GetNickname() const { return joinedNickname_; }
     void ReleaseInput();
     bool BeginChat();
     void EndChat() { chatting_ = false; }
@@ -65,6 +67,7 @@ private:
     ULONGLONG sceneryStartedAt_ = 0;
     bool chatting_ = false;
     std::wstring joinedNickname_;
+    int joinedRoomNumber_ = 0;
     std::array<std::wstring, GameConst::PlayerCount> nicknames_;
     std::deque<std::wstring> chatHistory_;
     std::array<UINT, 5> effectDevices_{};

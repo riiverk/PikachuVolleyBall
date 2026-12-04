@@ -92,6 +92,7 @@ JoinRequestResult GameClient::ConnectAndJoin(const wchar_t* address, const wchar
     }
     input_.Reset();
     joinedNickname_ = nickname;
+    joinedRoomNumber_ = roomNumber;
     sceneryStartedAt_ = GetTickCount64();
     return JoinRequestResult::Sent;
 }
@@ -114,6 +115,7 @@ void GameClient::Disconnect()
     chatHistory_.clear();
     nicknames_.fill({});
     joinedNickname_.clear();
+    joinedRoomNumber_ = 0;
 }
 
 void GameClient::ChangeScene(Scene scene)

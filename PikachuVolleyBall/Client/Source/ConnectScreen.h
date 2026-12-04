@@ -1,5 +1,6 @@
 #pragma once
 #include "Common.h"
+#include <string>
 
 class ConnectScreen
 {
@@ -12,7 +13,7 @@ public:
     void LimitWindowSize(HWND window, MINMAXINFO& limits) const;
     bool Create(HWND window, HINSTANCE instance);
     void Layout(HWND window) const;
-    void ShowWaiting(HWND window, bool matched);
+    void ShowWaiting(HWND window, bool matched, int roomNumber, const std::wstring& nickname);
     void ShowConnect(HWND window);
     void Hide(HWND window) const;
     void Paint(HWND window) const;

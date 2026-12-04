@@ -74,11 +74,11 @@ bool HandleNetEvent(HWND window, const NetEvent& event)
 	switch (result)
 	{
 	case NetEventResult::Waiting:
-		connectScreen.ShowWaiting(window, false);
+        connectScreen.ShowWaiting(window, false, gameClient.GetRoomNumber(), gameClient.GetNickname());
 		chatPanel.Show(true);
 		break;
 	case NetEventResult::Matched:
-		connectScreen.ShowWaiting(window, true);
+        connectScreen.ShowWaiting(window, true, gameClient.GetRoomNumber(), gameClient.GetNickname());
 		chatPanel.Show(true);
 		break;
 	case NetEventResult::ChatReceived:

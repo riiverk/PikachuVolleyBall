@@ -2728,7 +2728,7 @@ void ChatPanelLayoutTest()
     for (const auto size : {std::pair{1160, 830}, std::pair{446, 692}, std::pair{800, 760}})
     {
         MoveWindow(player.window, 0, 0, size.first, size.second, FALSE);
-        screen.ShowWaiting(player.window, false);
+        screen.ShowWaiting(player.window, false, 22, L"테스트");
         player.panel.Show(true);
         screen.Layout(player.window);
         player.panel.Layout();
@@ -2744,6 +2744,92 @@ void ChatPanelLayoutTest()
     }
     screen.Destroy(player.window);
     std::cout << "PASS: hidden native chat controls fit the waiting screen at normal and minimum window sizes\n";
+}
+
+void WaitingRoomIdentityTest()
+{
+    HiddenChatPlayer player;
+    ConnectScreen screen;
+    Check(screen.Create(player.window, GetModuleHandleW(nullptr)), "create hidden waiting identity controls");
+    Listener listener;
+    const auto text = [&](int id)
+    {
+        wchar_t value[160]{};
+        GetDlgItemTextW(player.window, id, value, ARRAYSIZE(value));
+        return std::wstring(value);
+    };
+    struct Request { const wchar_t* room; int number; const wchar_t* nickname; };
+    const Request requests[] = {
+        {L"00042", 42, L"김경준"},
+        {L"2147483647", 2147483647, L"가나다라마"},
+        {L"7", 7, L"WWWWWWWWWWWWWWW"},
+        {L"8", 8, L"Tom&Jerry"}
+    };
+    for (const auto& request : requests)
+    {
+        SetDlgItemTextW(player.window, ConnectScreen::RoomNumber, L"999");
+        SetDlgItemTextW(player.window, ConnectScreen::Nickname, L"임시 입력");
+        Check(player.client.ConnectAndJoin(L"127.0.0.1", request.room, request.nickname, listener.port) == JoinRequestResult::Sent,
+            "send a real waiting-room request with independent form contents");
+        Socket peer; peer.value = listener.Accept();
+        const DWORD timeout = 2000;
+        setsockopt(peer.value, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof(timeout));
+        JoinRoomPacket join;
+        Check(recvn(peer.value, reinterpret_cast<char*>(&join), sizeof(join)) == sizeof(join) && join.roomNo == request.number,
+            "the server receives the canonical room number");
+        char expectedNickname[MAX_NICK]{};
+        Check(WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, request.nickname, -1, expectedNickname, MAX_NICK, nullptr, nullptr) > 0 &&
+            std::strcmp(join.nickname, expectedNickname) == 0, "the waiting nickname matches the UTF-8 JOIN_ROOM packet");
+        JoinResultPacket reply; reply.result = JoinResult::Waiting; reply.myIndex = 0;
+        SendBytes(peer.value, reinterpret_cast<const char*>(&reply), sizeof(reply));
+        Check(player.Receive(PacketType::JOIN_RESULT) == NetEventResult::Waiting, "accept the submitted room identity");
+        const auto show = [&](bool matched)
+        {
+            screen.ShowWaiting(player.window, matched, player.client.GetRoomNumber(), player.client.GetNickname());
+        };
+        show(false);
+        const std::wstring expectedRoom = L"대기실 · 방 " + std::to_wstring(request.number);
+        const std::wstring expectedPlayer = std::wstring(L"나 · 입장 완료\n") + request.nickname;
+        Check(text(ConnectScreen::WaitingRoom) == expectedRoom && text(ConnectScreen::WaitingPlayer) == expectedPlayer,
+            "waiting labels show the submitted room and nickname rather than editable form values");
+        SetDlgItemTextW(player.window, ConnectScreen::RoomNumber, L"00123");
+        SetDlgItemTextW(player.window, ConnectScreen::Nickname, L"바뀐 폼");
+        reply.result = JoinResult::Matched;
+        SendBytes(peer.value, reinterpret_cast<const char*>(&reply), sizeof(reply));
+        Check(player.Receive(PacketType::JOIN_RESULT) == NetEventResult::Matched, "receive matching confirmation");
+        show(true);
+        Check(text(ConnectScreen::WaitingRoom) == expectedRoom && text(ConnectScreen::WaitingPlayer) == expectedPlayer &&
+            text(ConnectScreen::WaitingTitle) == L"매칭 완료!", "matching preserves the accepted room identity");
+        Check((GetWindowLongPtrW(GetDlgItem(player.window, ConnectScreen::WaitingPlayer), GWL_STYLE) & SS_NOPREFIX) != 0,
+            "ampersands in nicknames are displayed literally");
+        for (const auto size : {std::pair{1160, 830}, std::pair{446, 692}, std::pair{800, 760}})
+        {
+            MoveWindow(player.window, 0, 0, size.first, size.second, FALSE);
+            screen.Layout(player.window);
+            for (const int id : {ConnectScreen::WaitingRoom, ConnectScreen::WaitingPlayer})
+            {
+                const HWND label = GetDlgItem(player.window, id);
+                RECT bounds{}; GetClientRect(label, &bounds);
+                RECT measured{0, 0, bounds.right, 0};
+                const HDC dc = GetDC(label);
+                const auto previous = SelectObject(dc, reinterpret_cast<HFONT>(SendMessageW(label, WM_GETFONT, 0, 0)));
+                const auto value = text(id);
+                DrawTextW(dc, value.c_str(), -1, &measured, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+                SelectObject(dc, previous); ReleaseDC(label, dc);
+                Check(measured.right <= bounds.right && measured.bottom <= bounds.bottom,
+                    "maximum room/nickname labels fit without clipping at every supported window size");
+            }
+        }
+        player.client.Disconnect();
+        ExpectClientLeave(peer.value);
+        screen.ShowConnect(player.window);
+        Check(player.client.GetRoomNumber() == 0 && player.client.GetNickname().empty(), "leaving clears the joined identity");
+        for (int id = ConnectScreen::WaitingTitle; id <= ConnectScreen::WaitingHint; ++id)
+            Check(text(id).empty(), "returning to connect removes stale waiting text before rejoining");
+        Check(!IsWindowVisible(player.window), "identity verification never shows a desktop window");
+    }
+    screen.Destroy(player.window);
+    std::cout << "PASS: waiting room/name identity over TCP, matching, rejoin, UTF-8 limits, literal ampersands and text fit\n";
 }
 
 void ChatSendTest()
@@ -4233,7 +4319,7 @@ int main(int argc, char** argv)
     try
     {
         ClientControlPacketTest(); ClientLeaveRoomTest(); ClientNextStageTest();
-        ChatSendTest(); RoomChatTest(); GameClientChatTest(); GameClientStageScreenTest(); GameClientFinalResultTest();
+        WaitingRoomIdentityTest(); ChatSendTest(); RoomChatTest(); GameClientChatTest(); GameClientStageScreenTest(); GameClientFinalResultTest();
         SessionDisconnectTest();
         RoomQuitTest();
         RoomQuitSuppressionTest();

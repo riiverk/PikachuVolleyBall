@@ -79,7 +79,7 @@ bool ConnectScreen::Create(HWND window, HINSTANCE instance)
         {Status, L"STATIC", L"", SS_LEFT, 0},
         {WaitingTitle, L"STATIC", L"", SS_CENTER, 0},
         {WaitingRoom, L"STATIC", L"", SS_CENTER, 0},
-        {WaitingPlayer, L"STATIC", L"", SS_LEFT, 0},
+        {WaitingPlayer, L"STATIC", L"", SS_LEFT | SS_NOPREFIX, 0},
         {WaitingOpponent, L"STATIC", L"", SS_LEFT, 0},
         {WaitingHint, L"STATIC", L"", SS_CENTER, 0},
         {LeaveButton, L"BUTTON", L"방 나가기", BS_OWNERDRAW | WS_TABSTOP, 0}
@@ -145,18 +145,17 @@ void ConnectScreen::ShowConnect(HWND window)
 {
     waiting_ = false;
     Hide(window);
+    for (int id = WaitingTitle; id <= WaitingHint; ++id)
+        SetDlgItemTextW(window, id, L"");
     for (int id = IpLabel; id <= Status; ++id)
         ShowWindow(GetDlgItem(window, id), SW_SHOW);
     Layout(window);
 }
 
-void ConnectScreen::ShowWaiting(HWND window, bool matched)
+void ConnectScreen::ShowWaiting(HWND window, bool matched, int roomNumber, const std::wstring& nickname)
 {
-    wchar_t room[11]{}, nickname[MAX_NICK]{};
-    GetDlgItemTextW(window, RoomNumber, room, ARRAYSIZE(room));
-    GetDlgItemTextW(window, Nickname, nickname, ARRAYSIZE(nickname));
     SetDlgItemTextW(window, WaitingTitle, matched ? L"매칭 완료!" : L"상대를 기다리고 있어요");
-    const std::wstring roomText = std::wstring(L"대기실 · 방 ") + room;
+    const std::wstring roomText = L"대기실 · 방 " + std::to_wstring(roomNumber);
     SetDlgItemTextW(window, WaitingRoom, roomText.c_str());
     const std::wstring playerText = std::wstring(L"나 · 입장 완료\n") + nickname;
     SetDlgItemTextW(window, WaitingPlayer, playerText.c_str());
