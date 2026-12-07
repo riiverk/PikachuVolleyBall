@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <bit>
 #include <cstdint>
 #include <type_traits>
@@ -137,6 +137,16 @@ constexpr std::uint16_t PacketSize(PacketType type)
     }
 }
 inline constexpr std::uint16_t MAX_PACKET_SIZE = sizeof(ChatPacket);
+constexpr bool AllPacketsFit()
+{
+    for (int t = static_cast<int>(PacketType::JOIN_ROOM); t <= static_cast<int>(PacketType::GAME_OVER); ++t)
+    {
+        const std::uint16_t size = PacketSize(static_cast<PacketType>(t));
+        if (size == 0 || size > MAX_PACKET_SIZE) return false;
+    }
+    return true;
+}
+static_assert(AllPacketsFit(), "MAX_PACKET_SIZE must cover every packet type");
 static_assert(std::endian::native == std::endian::little);
 static_assert(sizeof(float) == 4);
 static_assert(sizeof(PacketHeader) == 3 && sizeof(PlayerState) == 12 && sizeof(BallState) == 17);
