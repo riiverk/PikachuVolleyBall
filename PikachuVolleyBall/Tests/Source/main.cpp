@@ -60,6 +60,27 @@ struct RendererTestAccess
     {
         return GetPixel(renderer.backBufferDC_, x, y);
     }
+    static bool CreatePartialResources(Renderer& renderer, HWND window)
+    {
+        const HDC dc = GetDC(window);
+        if (!dc) return false;
+        renderer.backBufferDC_ = CreateCompatibleDC(dc);
+        renderer.backBuffer_ = CreateCompatibleBitmap(dc, 8, 8);
+        if (renderer.backBufferDC_ && renderer.backBuffer_)
+            renderer.originalBackBuffer_ = SelectObject(renderer.backBufferDC_, renderer.backBuffer_);
+        renderer.spriteDC_ = CreateCompatibleDC(dc);
+        renderer.spriteSheet_ = CreateCompatibleBitmap(dc, 8, 8);
+        renderer.originalSprite_ = HGDI_ERROR; // Model a failed bitmap selection.
+        renderer.shade_ = CreateCompatibleBitmap(dc, 1, 1); // Allocated before its DC exists.
+        renderer.warning_ = CreateCompatibleBitmap(dc, 8, 8);
+        ReleaseDC(window, dc);
+        LOGFONTW font{}; font.lfHeight = -18;
+        renderer.resultFonts_[0] = CreateFontIndirectW(&font);
+        renderer.finalFonts_[0] = CreateFontIndirectW(&font);
+        return renderer.backBufferDC_ && renderer.backBuffer_ && renderer.originalBackBuffer_ &&
+            renderer.originalBackBuffer_ != HGDI_ERROR && renderer.spriteDC_ && renderer.spriteSheet_ &&
+            renderer.shade_ && renderer.warning_ && renderer.resultFonts_[0] && renderer.finalFonts_[0];
+    }
     // Optional offscreen evidence; never reads the desktop or displays a window.
     static bool SaveFinalFrame(Renderer& renderer, const FinalResultScreen& screen, const std::filesystem::path& path)
     {
@@ -670,8 +691,75 @@ void RendererInitializationTest()
     }
     GdiFlush();
     Check(GetGuiResources(process, GR_GDIOBJECTS) == baseline, "destruction releases the renderer's GDI objects");
+    const auto renderScenes = [](Renderer& renderer)
+    {
+        GameStatePacket state;
+        state.phase = Phase::Playing;
+        state.p[0].x = 100; state.p[0].y = 520; state.p[0].evil = 1;
+        state.p[1].x = 900; state.p[1].y = 520;
+        state.ball = {380, 280, 300, -200, 1};
+        for (int frame = 0; frame < 3; ++frame)
+        {
+            state.tick = frame;
+            state.ball.x += 50;
+            renderer.Render(state, {5, 3}, 0, nullptr, nullptr, 2, frame * 160);
+        }
+        StageResult stage{2, 0, 0, {5, 3}, {L"경준", L"상대"}};
+        state.phase = Phase::StageOver;
+        renderer.Render(state, {5, 3}, 0, &stage, nullptr, 2, 640);
+        FinalResult finalResult{2, 0, 0, {5, 3}, {L"경준", L"상대"}, GameOverReason::Normal};
+        state.phase = Phase::GameOver;
+        renderer.Render(state, {5, 3}, 0, nullptr, &finalResult, 2, 800);
+    };
+    // Warm all text and drawing paths before comparing process-wide handle counts.
+    {
+        Renderer renderer;
+        Check(renderer.Initialize(window), "warm the complete renderer lifecycle");
+        renderScenes(renderer);
+    }
+    GdiFlush();
+    const DWORD renderedBaseline = GetGuiResources(process, GR_GDIOBJECTS);
+    for (int pass = 0; pass < 8; ++pass)
+    {
+        {
+            Renderer renderer;
+            Check(renderer.Initialize(window), "initialize a repeated render session");
+            renderScenes(renderer);
+            if (pass % 2 == 0)
+            {
+                renderer.Shutdown(); renderer.Shutdown();
+                GdiFlush();
+                Check(GetGuiResources(process, GR_GDIOBJECTS) == renderedBaseline, "explicit repeated shutdown releases rendered GDI objects");
+                Check(renderer.Initialize(window), "reinitialize after drawing result fonts and effects");
+                renderScenes(renderer);
+            }
+        }
+        GdiFlush();
+        Check(GetGuiResources(process, GR_GDIOBJECTS) == renderedBaseline,
+            "gameplay, warning, spike trails and both result screens leave no GDI growth between sessions");
+    }
+    {
+        Renderer renderer;
+        Check(RendererTestAccess::CreatePartialResources(renderer, window), "allocate an incomplete set of GDI resources");
+        renderer.Shutdown(); renderer.Shutdown();
+        GdiFlush();
+        Check(GetGuiResources(process, GR_GDIOBJECTS) == renderedBaseline,
+            "partial initialization and a failed selection release all owned handles");
+        Check(renderer.Initialize(window), "normal initialization works after partial cleanup");
+        renderScenes(renderer);
+        const HWND replacement = CreateWindowExW(0, L"STATIC", nullptr, WS_POPUP,
+            0, 0, 400, 300, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+        Check(replacement && renderer.Initialize(replacement), "rebind the renderer to another hidden window");
+        renderScenes(renderer);
+        DestroyWindow(replacement);
+        renderer.Shutdown();
+    }
+    GdiFlush();
+    Check(GetGuiResources(process, GR_GDIOBJECTS) == renderedBaseline,
+        "renderer shutdown also releases resources after its target window is destroyed");
     DestroyWindow(window);
     std::cout << "PASS: renderer initialization, shutdown and GDI resource ownership\n";
+    std::cout << "PASS: rendered GDI lifecycle, repeated reinitialization, partial failure and destroyed-window cleanup\n";
 }
 
 void RendererFrameTest()
@@ -875,6 +963,62 @@ void StageBackgroundRenderTest()
     Check(pixel(second, 0, 0) == pixel(first, 0, 0), "a new first stage restores the original background");
     first.Shutdown(); second.Shutdown(); DestroyWindow(window);
     std::cout << "PASS: stage-two sky/mountain inversion, original foreground colors and stage-one restoration\n";
+}
+
+void CloudAnimationRenderTest()
+{
+    const HWND window = CreateWindowExW(0, L"STATIC", nullptr, WS_POPUP,
+        0, 0, 580, 415, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    Check(window != nullptr, "create a hidden cloud-animation target");
+    Renderer renderer, reference;
+    Check(renderer.Initialize(window) && reference.Initialize(window), "load the original cloud sprite");
+    GameStatePacket state;
+    state.phase = Phase::GameOver;
+    state.p[0].x = state.p[1].x = -1000;
+    const auto sky = [&](const Renderer& source)
+    {
+        std::vector<COLORREF> pixels;
+        for (int y = 0; y < 445; y += 8)
+            for (int x = 0; x < GameConst::WindowWidth; x += 8)
+                pixels.push_back(RendererTestAccess::Pixel(source, x, y));
+        return pixels;
+    };
+    renderer.Render(state);
+    const auto initial = sky(renderer);
+    const COLORREF cloudCenter = RendererTestAccess::Pixel(renderer, 149, 176);
+    renderer.Render(state, {}, 0, nullptr, nullptr, 1, 160);
+    const auto at160 = sky(renderer);
+    Check(at160 != initial && RendererTestAccess::Pixel(renderer, 169, 176) == cloudCenter,
+        "original cloud pixels move right with elapsed client time");
+    state.tick = UINT32_MAX;
+    renderer.Render(state, {}, 0, nullptr, nullptr, 1, 160);
+    Check(sky(renderer) == at160, "server tick values do not change cloud positions");
+    state.tick = 0;
+    renderer.Render(state, {}, 0, nullptr, nullptr, 1, 160);
+    Check(sky(renderer) == at160, "a server tick reset does not restart the cloud animation");
+    renderer.Render(state, {}, 0, nullptr, nullptr, 1, 320);
+    reference.Render(state, {}, 0, nullptr, nullptr, 1, 320);
+    Check(sky(renderer) == sky(reference) && RendererTestAccess::Pixel(renderer, 189, 176) == cloudCenter,
+        "skipped and extra redraws reach the same cloud positions at the same time");
+    constexpr std::uint64_t cycleMs = (GameConst::WindowWidth + 96) * GameConst::TickMs;
+    renderer.Render(state, {}, 0, nullptr, nullptr, 1, cycleMs);
+    Check(sky(renderer) == initial, "clouds wrap completely offscreen before entering from the left again");
+    renderer.Render(state, {}, 0, nullptr, nullptr, 1, cycleMs * 10000000000ULL + 160);
+    Check(sky(renderer) == at160, "long-running cloud clocks stay in range without overflowing");
+    renderer.Render(state, {}, 0, nullptr, nullptr, 2, 160);
+    Check(RendererTestAccess::Pixel(renderer, 169, 176) == cloudCenter,
+        "a stage/background change preserves the cloud position and sprite colors");
+    for (const Phase phase : {Phase::Ready, Phase::ServeWait, Phase::StageOver, Phase::GameOver})
+    {
+        state.phase = phase;
+        state.ball.x = -1000;
+        renderer.Render(state, {}, 0, nullptr, nullptr, 2, 320);
+        const auto before = sky(renderer);
+        renderer.Render(state, {}, 0, nullptr, nullptr, 2, 480);
+        Check(sky(renderer) != before, "clouds continue through waiting and result phases without a new server state");
+    }
+    renderer.Shutdown(); reference.Shutdown(); DestroyWindow(window);
+    std::cout << "PASS: cloud sprites, local time, frame independence, wrapping, long uptime and stage/result continuity\n";
 }
 
 void AwakeningWarningRenderTest()
@@ -2409,11 +2553,18 @@ void GameClientTimerTest()
         Renderer reference;
         Check(reference.Initialize(window.handle), "initialize a reference scoreboard");
         reference.Render(state, {2, 3});
+        int checked = 0;
         for (const int edge : {50, GameConst::WindowWidth - 50 - 64})
             for (int y = 50; y < 114; y += 4)
                 for (int x = edge; x < edge + 64; x += 4)
-                    Check(pixel(x, y) == RendererTestAccess::Pixel(reference, x, y),
-                        "the timer displays both received scores using the correct digit sprites");
+                {
+                    const COLORREF expected = RendererTestAccess::Pixel(reference, x, y);
+                    // Compare opaque digit pixels; scenery advances on the client's own clock.
+                    if (expected != RGB(255, 0, 0) && expected != RGB(0, 0, 0)) continue;
+                    Check(pixel(x, y) == expected, "the timer displays both received scores using the correct digit sprites");
+                    ++checked;
+                }
+        Check(checked > 16, "both score sprites have enough opaque samples");
     }
 
     const auto resultPixels = [&](int side)
@@ -2520,9 +2671,9 @@ struct HiddenChatPlayer
             delete[] reinterpret_cast<char*>(message.lParam);
         DestroyWindow(window);
     }
-    NetEventResult Receive(PacketType expected)
+    NetEventResult Receive(PacketType expected, std::chrono::milliseconds timeout = std::chrono::seconds(3))
     {
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+        const auto deadline = std::chrono::steady_clock::now() + timeout;
         while (std::chrono::steady_clock::now() < deadline)
         {
             MSG message{};
@@ -2659,13 +2810,19 @@ void ChatPanelLayoutTest()
 {
     HiddenChatPlayer player;
     ConnectScreen screen;
+    Check(screen.Create(player.window, GetModuleHandleW(nullptr)), "warm native connection form resources");
+    screen.ShowWaiting(player.window, false, 22, L"테스트");
+    screen.ShowConnect(player.window);
+    screen.Destroy(player.window);
+    GdiFlush();
+    const DWORD baseline = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
     Check(screen.Create(player.window, GetModuleHandleW(nullptr)), "create hidden connection and waiting forms");
     SetDlgItemTextW(player.window, ConnectScreen::RoomNumber, L"22");
     SetDlgItemTextW(player.window, ConnectScreen::Nickname, L"테스트");
     for (const auto size : {std::pair{1160, 830}, std::pair{446, 692}, std::pair{800, 760}})
     {
         MoveWindow(player.window, 0, 0, size.first, size.second, FALSE);
-        screen.ShowWaiting(player.window, false);
+        screen.ShowWaiting(player.window, false, 22, L"테스트");
         player.panel.Show(true);
         screen.Layout(player.window);
         player.panel.Layout();
@@ -2680,7 +2837,97 @@ void ChatPanelLayoutTest()
         Check(!IsWindowVisible(player.window), "layout verification never displays a window");
     }
     screen.Destroy(player.window);
+    GdiFlush();
+    const DWORD after = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
+    Check(after == baseline, ("connection forms release the menu background bitmap and font; before=" +
+        std::to_string(baseline) + ", after=" + std::to_string(after)).c_str());
     std::cout << "PASS: hidden native chat controls fit the waiting screen at normal and minimum window sizes\n";
+}
+
+void WaitingRoomIdentityTest()
+{
+    HiddenChatPlayer player;
+    ConnectScreen screen;
+    Check(screen.Create(player.window, GetModuleHandleW(nullptr)), "create hidden waiting identity controls");
+    Listener listener;
+    const auto text = [&](int id)
+    {
+        wchar_t value[160]{};
+        GetDlgItemTextW(player.window, id, value, ARRAYSIZE(value));
+        return std::wstring(value);
+    };
+    struct Request { const wchar_t* room; int number; const wchar_t* nickname; };
+    const Request requests[] = {
+        {L"00042", 42, L"김경준"},
+        {L"2147483647", 2147483647, L"가나다라마"},
+        {L"7", 7, L"WWWWWWWWWWWWWWW"},
+        {L"8", 8, L"Tom&Jerry"}
+    };
+    for (const auto& request : requests)
+    {
+        SetDlgItemTextW(player.window, ConnectScreen::RoomNumber, L"999");
+        SetDlgItemTextW(player.window, ConnectScreen::Nickname, L"임시 입력");
+        Check(player.client.ConnectAndJoin(L"127.0.0.1", request.room, request.nickname, listener.port) == JoinRequestResult::Sent,
+            "send a real waiting-room request with independent form contents");
+        Socket peer; peer.value = listener.Accept();
+        const DWORD timeout = 2000;
+        setsockopt(peer.value, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof(timeout));
+        JoinRoomPacket join;
+        Check(recvn(peer.value, reinterpret_cast<char*>(&join), sizeof(join)) == sizeof(join) && join.roomNo == request.number,
+            "the server receives the canonical room number");
+        char expectedNickname[MAX_NICK]{};
+        Check(WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, request.nickname, -1, expectedNickname, MAX_NICK, nullptr, nullptr) > 0 &&
+            std::strcmp(join.nickname, expectedNickname) == 0, "the waiting nickname matches the UTF-8 JOIN_ROOM packet");
+        JoinResultPacket reply; reply.result = JoinResult::Waiting; reply.myIndex = 0;
+        SendBytes(peer.value, reinterpret_cast<const char*>(&reply), sizeof(reply));
+        Check(player.Receive(PacketType::JOIN_RESULT) == NetEventResult::Waiting, "accept the submitted room identity");
+        const auto show = [&](bool matched)
+        {
+            screen.ShowWaiting(player.window, matched, player.client.GetRoomNumber(), player.client.GetNickname());
+        };
+        show(false);
+        const std::wstring expectedRoom = L"대기실 · 방 " + std::to_wstring(request.number);
+        const std::wstring expectedPlayer = std::wstring(L"나 · 입장 완료\n") + request.nickname;
+        Check(text(ConnectScreen::WaitingRoom) == expectedRoom && text(ConnectScreen::WaitingPlayer) == expectedPlayer,
+            "waiting labels show the submitted room and nickname rather than editable form values");
+        SetDlgItemTextW(player.window, ConnectScreen::RoomNumber, L"00123");
+        SetDlgItemTextW(player.window, ConnectScreen::Nickname, L"바뀐 폼");
+        reply.result = JoinResult::Matched;
+        SendBytes(peer.value, reinterpret_cast<const char*>(&reply), sizeof(reply));
+        Check(player.Receive(PacketType::JOIN_RESULT) == NetEventResult::Matched, "receive matching confirmation");
+        show(true);
+        Check(text(ConnectScreen::WaitingRoom) == expectedRoom && text(ConnectScreen::WaitingPlayer) == expectedPlayer &&
+            text(ConnectScreen::WaitingTitle) == L"매칭 완료!", "matching preserves the accepted room identity");
+        Check((GetWindowLongPtrW(GetDlgItem(player.window, ConnectScreen::WaitingPlayer), GWL_STYLE) & SS_NOPREFIX) != 0,
+            "ampersands in nicknames are displayed literally");
+        for (const auto size : {std::pair{1160, 830}, std::pair{446, 692}, std::pair{800, 760}})
+        {
+            MoveWindow(player.window, 0, 0, size.first, size.second, FALSE);
+            screen.Layout(player.window);
+            for (const int id : {ConnectScreen::WaitingRoom, ConnectScreen::WaitingPlayer})
+            {
+                const HWND label = GetDlgItem(player.window, id);
+                RECT bounds{}; GetClientRect(label, &bounds);
+                RECT measured{0, 0, bounds.right, 0};
+                const HDC dc = GetDC(label);
+                const auto previous = SelectObject(dc, reinterpret_cast<HFONT>(SendMessageW(label, WM_GETFONT, 0, 0)));
+                const auto value = text(id);
+                DrawTextW(dc, value.c_str(), -1, &measured, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+                SelectObject(dc, previous); ReleaseDC(label, dc);
+                Check(measured.right <= bounds.right && measured.bottom <= bounds.bottom,
+                    "maximum room/nickname labels fit without clipping at every supported window size");
+            }
+        }
+        player.client.Disconnect();
+        ExpectClientLeave(peer.value);
+        screen.ShowConnect(player.window);
+        Check(player.client.GetRoomNumber() == 0 && player.client.GetNickname().empty(), "leaving clears the joined identity");
+        for (int id = ConnectScreen::WaitingTitle; id <= ConnectScreen::WaitingHint; ++id)
+            Check(text(id).empty(), "returning to connect removes stale waiting text before rejoining");
+        Check(!IsWindowVisible(player.window), "identity verification never shows a desktop window");
+    }
+    screen.Destroy(player.window);
+    std::cout << "PASS: waiting room/name identity over TCP, matching, rejoin, UTF-8 limits, literal ampersands and text fit\n";
 }
 
 void ChatSendTest()
@@ -2804,6 +3051,17 @@ void GameClientStageScreenTest()
     player.panel.Show(true);
     Check(player.client.OnTimer() && IsWindowEnabled(GetDlgItem(player.window, StageOverScreen::NextButton)),
         "the stage overlay renders even if no final state snapshot was received");
+    const auto skyPixels = [&]
+    {
+        std::vector<COLORREF> pixels;
+        for (int y = 0; y < 120; y += 8)
+            for (int x = 0; x < GameConst::WindowWidth; x += 8)
+                pixels.push_back(GameClientTestAccess::Pixel(player.client, x, y));
+        return pixels;
+    };
+    const auto firstSky = skyPixels();
+    WaitUntil([&] { return player.client.OnTimer() && skyPixels() != firstSky; },
+        "the real client keeps clouds moving on a frozen stage-result snapshot");
     for (const auto size : {std::pair{1160, 830}, std::pair{446, 692}})
     {
         MoveWindow(player.window, 0, 0, size.first, size.second, FALSE);
@@ -2957,6 +3215,94 @@ void GameClientFinalResultTest()
                     "leaving clears the result and returns to the connect scene");
             }
     std::cout << "PASS: final GAME_OVER TCP handling for both identities, winners, normal/quit, late packets, input, chat and connection loss\n";
+}
+
+void GameClientQuitIntegrationTest()
+{
+    Server server;
+    Check(server.InitServer(0), "start the real server for the forfeit integration test");
+    AcceptRunner running(server);
+    HiddenChatPlayer first, second;
+
+    const auto join = [&](HiddenChatPlayer& player, const wchar_t* name) {
+        Check(player.client.ConnectAndJoin(L"127.0.0.1", L"42", name, server.GetPort()) == JoinRequestResult::Sent,
+            "send a room join through the actual game client");
+    };
+    const auto start = [](HiddenChatPlayer& player) {
+        Check(player.Receive(PacketType::JOIN_RESULT) == NetEventResult::Matched &&
+            player.Receive(PacketType::GAME_START) == NetEventResult::GameStarted &&
+            player.client.StartRendering(player.window), "the matched client starts rendering the live game");
+    };
+
+    for (const bool resetWhileWaiting : {false, true})
+    {
+        join(first, L"first");
+        Check(first.Receive(PacketType::JOIN_RESULT) == NetEventResult::Waiting, "the first player takes seat zero");
+        Socket rawPeer;
+        if (resetWhileWaiting)
+        {
+            rawPeer.value = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+            sockaddr_in address{};
+            address.sin_family = AF_INET;
+            address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+            address.sin_port = htons(server.GetPort());
+            Check(rawPeer.value != INVALID_SOCKET &&
+                connect(rawPeer.value, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0,
+                "connect a peer whose TCP socket can be reset without sending LEAVE");
+            JoinRoomPacket request;
+            request.roomNo = 42;
+            std::memcpy(request.nickname, "second", sizeof("second"));
+            SendBytes(rawPeer.value, reinterpret_cast<const char*>(&request), sizeof(request));
+        }
+        else join(second, L"second");
+
+        start(first);
+        HiddenChatPlayer& survivor = resetWhileWaiting ? first : second;
+        if (resetWhileWaiting)
+        {
+            first.client.OnKey(WM_KEYDOWN, VK_LEFT);
+            InputPacket move;
+            move.keys = LEFT;
+            SendBytes(rawPeer.value, reinterpret_cast<const char*>(&move), sizeof(move));
+            Check(first.Receive(PacketType::STAGE_OVER, std::chrono::seconds(15)) == NetEventResult::StageEnded &&
+                first.client.GetStageResult().winner == 1 && first.client.RequestNextStage(),
+                "the first-stage loser is already ready when the peer disconnects");
+            const linger reset{1, 0};
+            Check(setsockopt(rawPeer.value, SOL_SOCKET, SO_LINGER, reinterpret_cast<const char*>(&reset), sizeof(reset)) == 0 &&
+                closesocket(std::exchange(rawPeer.value, INVALID_SOCKET)) == 0, "reset the peer socket during readiness");
+        }
+        else
+        {
+            start(second);
+            first.client.Disconnect();
+            Check(first.client.GetScene() == Scene::Connect && !first.client.IsConnected(),
+                "the client sending LEAVE returns to the connection screen");
+        }
+
+        const auto stageScores = survivor.client.GetStageResult().scores;
+        Check(survivor.Receive(PacketType::GAME_OVER) == NetEventResult::GameEnded &&
+            survivor.client.GetScene() == Scene::Result && survivor.client.OnTimer() &&
+            !survivor.client.RequestNextStage(), "the survivor renders the final result and cannot advance the stage");
+        const FinalResult& result = survivor.client.GetFinalResult();
+        const int expectedWinner = resetWhileWaiting ? 0 : 1;
+        Check(result.reason == GameOverReason::Quit && result.stage == 1 && result.winner == expectedWinner &&
+            result.myIndex == expectedWinner && result.names[0] == L"first" && result.names[1] == L"second",
+            "only the remaining player wins by forfeit and both nicknames are preserved");
+        if (resetWhileWaiting)
+            Check(stageScores[1] == GameConst::WinningScore && result.scores == stageScores,
+                "the forfeit leaves the completed stage scores intact");
+        Check(!HasNetEvent(survivor.window), "the finished room has no pending duplicate result");
+
+        survivor.client.Disconnect();
+        WaitUntil([&] { return server.GetClientCount() == 0; }, "both sessions are removed after the survivor leaves");
+        join(first, L"new player");
+        Check(first.Receive(PacketType::JOIN_RESULT) == NetEventResult::Waiting &&
+            first.client.GetFinalResult().winner == NO_PLAYER, "the same room number opens a fresh waiting room");
+        first.client.Disconnect();
+        WaitUntil([&] { return server.GetClientCount() == 0; }, "the reopened empty room is removed");
+    }
+    running.Finish();
+    std::cout << "PASS: live LEAVE and readiness reset reach the forfeit screen and allow room reuse\n";
 }
 
 void GameClientChatTest()
@@ -4144,7 +4490,7 @@ int main(int argc, char** argv)
     {
         GameWorldScoreTest();
         GameWorldEventsTest();
-        GameClientSceneTest(); RendererInitializationTest(); RendererFrameTest(); StageBackgroundRenderTest(); AwakeningWarningRenderTest(); FinalResultRenderTest();
+        GameClientSceneTest(); RendererInitializationTest(); RendererFrameTest(); StageBackgroundRenderTest(); CloudAnimationRenderTest(); AwakeningWarningRenderTest(); FinalResultRenderTest();
         ChatPanelLayoutTest();
         ServerConnectTest(); ServerAcceptTest();
     }
@@ -4159,9 +4505,10 @@ int main(int argc, char** argv)
     try
     {
         ClientControlPacketTest(); ClientLeaveRoomTest(); ClientNextStageTest();
-        ChatSendTest(); RoomChatTest(); GameClientChatTest(); GameClientStageScreenTest(); GameClientFinalResultTest();
+        WaitingRoomIdentityTest(); ChatSendTest(); RoomChatTest(); GameClientChatTest(); GameClientStageScreenTest(); GameClientFinalResultTest();
         SessionDisconnectTest();
         RoomQuitTest();
+        GameClientQuitIntegrationTest();
         RoomQuitSuppressionTest();
         RoomStageOverTest();
         RoomGameOverTest();

@@ -40,10 +40,10 @@ inline void UpdatePlayerSlide(PlayerState& player, int index, int& slideCount, i
         slideDirection = 0;
         return;
     }
-    if (slideCount > 16)
+    if (slideCount > GameConst::SlideGroundFrames)
     {
-        player.y += slideCount > 30 ? -3 : 2;
-        const int step = slideCount > 25 ? GameConst::SlideFastSpeed : GameConst::SlideSlowSpeed;
+        player.y += slideCount > GameConst::SlideRiseThreshold ? GameConst::SlideRiseStepY : GameConst::SlideDropStepY;
+        const int step = slideCount > GameConst::SlideFastThreshold ? GameConst::SlideFastSpeed : GameConst::SlideSlowSpeed;
         if (slideDirection < 0 && player.x > GameConst::SlideMinX[index]) player.x -= step;
         if (slideDirection > 0 && player.x < GameConst::SlideMaxX[index]) player.x += step;
     }

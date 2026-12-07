@@ -32,9 +32,28 @@ constexpr Sprite BallTrail{382, 158, 40, 40};
 constexpr Sprite Warning{0, 0, 512, 512};
 
 constexpr int PlayerSpriteSize = 64;
-constexpr int PlayerSize = 170;
-constexpr int BallSize = GameConst::BallCollisionSize + GameConst::BallCollisionInset;
+using GameConst::PlayerSize;
+using GameConst::BallSize;
 constexpr int BallFrameCount = 5;
+
+bool SelectionFailed(HGDIOBJ object)
+{
+    return !object || object == HGDI_ERROR;
+}
+
+void ReleaseBitmapSurface(HDC& dc, HBITMAP& bitmap, HGDIOBJ& previous)
+{
+    if (dc)
+    {
+        if (!SelectionFailed(previous)) SelectObject(dc, previous);
+        // Releasing the DC first also unselects its bitmap after partial initialization.
+        DeleteDC(dc);
+    }
+    if (bitmap) DeleteObject(bitmap);
+    dc = nullptr;
+    bitmap = nullptr;
+    previous = nullptr;
+}
 
 void DrawSprite(HDC target, HDC source, const Sprite& sprite, int x, int y, int width, int height)
 {
@@ -59,11 +78,11 @@ void DrawScore(HDC target, HDC atlas, std::uint8_t score, int edge, bool alignRi
     }
 }
 
-void DrawCourt(HDC target, HDC atlas, std::uint32_t tick, std::uint8_t stage)
+void DrawCourt(HDC target, HDC atlas, std::uint64_t sceneryTimeMs, std::uint8_t stage)
 {
-    constexpr int tile = 50;
-    constexpr int mountainTop = 500;
-    constexpr int groundTop = 647;
+    constexpr int tile = GameConst::CourtTileSize;
+    constexpr int mountainTop = GameConst::MountainTopY;
+    constexpr int groundTop = GameConst::GroundTopY;
     constexpr int rightEdgeX = GameConst::CourtRight - tile;
     // Match the original local game's second stage: invert sky/mountain colors only.
     const DWORD backgroundCopy = stage == 2 ? NOTSRCCOPY : SRCCOPY;
@@ -88,15 +107,17 @@ void DrawCourt(HDC target, HDC atlas, std::uint32_t tick, std::uint8_t stage)
 
     constexpr int cloudWidth = 96;
     constexpr int cloudTravel = GameConst::WindowWidth + cloudWidth;
+    // Original clouds move 1-5 logical pixels per 16ms, independent of server snapshots.
+    const auto cloudStep = (sceneryTimeMs / GameConst::TickMs) % cloudTravel;
     for (int cloud = 0; cloud < 7; ++cloud)
     {
-        const int speed = 1 + cloud % 3;
-        const int x = (cloud * 197 + static_cast<int>(tick % cloudTravel) * speed) % cloudTravel - cloudWidth;
+        const int speed = 1 + cloud % 5;
+        const int x = (cloud * 197 + static_cast<int>(cloudStep) * speed) % cloudTravel - cloudWidth;
         const int y = 55 + (cloud * 97) % 330;
         DrawSprite(target, atlas, Cloud, x, y, cloudWidth, 48);
     }
 
-    constexpr int netWidth = GameConst::NetRight - GameConst::NetLeft;
+    constexpr int netWidth = GameConst::NetWidth;
     DrawSprite(target, atlas, NetTop, GameConst::NetLeft, GameConst::NetTop, netWidth, netWidth);
     for (int y = GameConst::NetTop + netWidth; y < GameConst::CourtBottom; y += netWidth)
         DrawSprite(target, atlas, Net, GameConst::NetLeft, y, netWidth, netWidth);
@@ -145,11 +166,10 @@ void DrawServeShadow(HDC target, HDC atlas, const BallState& ball)
     if (ball.spike || ball.vx != 0 ||
         (ball.x != GameConst::ServeX[0] && ball.x != GameConst::ServeX[1]) ||
         !(ball.vy >= GameConst::ServeVelocityY && ball.y >= GameConst::ServeY &&
-            ball.y <= GameConst::CourtBottom - GameConst::BallCollisionSize))
+            ball.y <= GameConst::BallFloorY))
         return;
 
-    constexpr float floorY = GameConst::CourtBottom - GameConst::BallCollisionSize;
-    const int width = 28 + static_cast<int>(52 * ball.y / floorY);
+    const int width = 28 + static_cast<int>(52 * ball.y / GameConst::BallFloorY);
     const int x = static_cast<int>(ball.x) + GameConst::BallCenterX - width / 2;
     DrawSprite(target, atlas, Shadow, x, GameConst::CourtBottom + 10, width, 12);
 }
@@ -205,7 +225,8 @@ bool Renderer::Initialize(HWND window)
     originalSprite_ = SelectObject(spriteDC_, spriteSheet_);
     originalMirroredSprite_ = SelectObject(mirroredSpriteDC_, mirroredSprite_);
     originalShade_ = SelectObject(shadeDC_, shade_);
-    if (!originalBackBuffer_ || !originalSprite_ || !originalMirroredSprite_ || !originalShade_)
+    if (SelectionFailed(originalBackBuffer_) || SelectionFailed(originalSprite_) ||
+        SelectionFailed(originalMirroredSprite_) || SelectionFailed(originalShade_))
     {
         Shutdown();
         return false;
@@ -249,7 +270,7 @@ void Renderer::DrawAwakeningWarning(const PlayerState& player, int side)
     const int x = std::clamp(player.x + (side == 0 ? 100 : 20), 0, GameConst::WindowWidth - size);
     const int y = std::clamp(player.y - 40, 0, GameConst::WindowHeight - size);
     const HGDIOBJ previous = SelectObject(spriteDC_, warning_);
-    if (!previous || previous == HGDI_ERROR) return;
+    if (SelectionFailed(previous)) return;
     DrawSprite(backBufferDC_, spriteDC_, Warning, x, y, size, size);
     SelectObject(spriteDC_, previous);
 }
@@ -442,7 +463,7 @@ void Renderer::UpdateSpikeTrail(const GameStatePacket& state)
 
 void Renderer::DrawSpikeTrail()
 {
-    constexpr double spacing = 40.0;
+    constexpr double spacing = GameConst::SpikeTrailSpacing;
     std::array<TrailPoint, 2> afterimages{};
     std::size_t count = 0;
     double travelled = 0.0;
@@ -468,7 +489,8 @@ void Renderer::DrawSpikeTrail()
 }
 
 void Renderer::Render(const GameStatePacket& state, std::array<std::uint8_t, GameConst::PlayerCount> scores,
-    int bottomInset, const StageResult* result, const FinalResult* finalResult, std::uint8_t stage)
+    int bottomInset, const StageResult* result, const FinalResult* finalResult, std::uint8_t stage,
+    std::uint64_t sceneryTimeMs)
 {
     if (!window_) return;
     RECT client{};
@@ -478,7 +500,7 @@ void Renderer::Render(const GameStatePacket& state, std::array<std::uint8_t, Gam
 
     UpdateBallRotation(state);
     UpdateSpikeTrail(state);
-    DrawCourt(backBufferDC_, spriteDC_, state.tick, stage);
+    DrawCourt(backBufferDC_, spriteDC_, sceneryTimeMs, stage);
     const bool showFinal = finalResult && finalResult->winner < GameConst::PlayerCount &&
         finalResult->myIndex < GameConst::PlayerCount;
     if (showFinal) DrawFinalResult(*finalResult, state);
@@ -517,19 +539,12 @@ void Renderer::Render(const GameStatePacket& state, std::array<std::uint8_t, Gam
 
 void Renderer::Shutdown()
 {
-    if (originalBackBuffer_) SelectObject(backBufferDC_, originalBackBuffer_);
-    if (originalSprite_) SelectObject(spriteDC_, originalSprite_);
-    if (originalMirroredSprite_) SelectObject(mirroredSpriteDC_, originalMirroredSprite_);
-    if (originalShade_) SelectObject(shadeDC_, originalShade_);
-    if (backBufferDC_) DeleteDC(backBufferDC_);
-    if (spriteDC_) DeleteDC(spriteDC_);
-    if (mirroredSpriteDC_) DeleteDC(mirroredSpriteDC_);
-    if (backBuffer_) DeleteObject(backBuffer_);
-    if (spriteSheet_) DeleteObject(spriteSheet_);
+    ReleaseBitmapSurface(backBufferDC_, backBuffer_, originalBackBuffer_);
+    ReleaseBitmapSurface(spriteDC_, spriteSheet_, originalSprite_);
+    ReleaseBitmapSurface(mirroredSpriteDC_, mirroredSprite_, originalMirroredSprite_);
+    ReleaseBitmapSurface(shadeDC_, shade_, originalShade_);
     if (warning_) DeleteObject(warning_);
-    if (mirroredSprite_) DeleteObject(mirroredSprite_);
-    if (shadeDC_) DeleteDC(shadeDC_);
-    if (shade_) DeleteObject(shade_);
+    warning_ = nullptr;
     for (HFONT font : resultFonts_) if (font) DeleteObject(font);
     resultFonts_.fill(nullptr);
     for (HFONT font : finalFonts_) if (font) DeleteObject(font);
@@ -542,17 +557,4 @@ void Renderer::Shutdown()
     spikeTrailCount_ = 0;
     lastSpikeTick_ = 0;
     window_ = nullptr;
-    backBufferDC_ = nullptr;
-    backBuffer_ = nullptr;
-    originalBackBuffer_ = nullptr;
-    spriteDC_ = nullptr;
-    spriteSheet_ = nullptr;
-    originalSprite_ = nullptr;
-    warning_ = nullptr;
-    mirroredSpriteDC_ = nullptr;
-    mirroredSprite_ = nullptr;
-    originalMirroredSprite_ = nullptr;
-    shadeDC_ = nullptr;
-    shade_ = nullptr;
-    originalShade_ = nullptr;
 }

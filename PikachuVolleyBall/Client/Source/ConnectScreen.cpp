@@ -12,13 +12,18 @@ constexpr COLORREF ink = RGB(24, 42, 69);
 constexpr COLORREF paper = RGB(255, 252, 237);
 constexpr COLORREF gold = RGB(255, 212, 72);
 
+RECT PanelRect(const RECT& client, bool waiting)
+{
+    const int x = (client.right - panelWidth) / 2;
+    const int y = (client.bottom - panelHeight - (waiting ? GameConst::ChatPanelHeight : 0)) / 2;
+    return {x, y, x + panelWidth, y + panelHeight};
+}
+
 RECT PanelRect(HWND window, bool waiting)
 {
     RECT client{};
     GetClientRect(window, &client);
-    const int x = (client.right - panelWidth) / 2;
-    const int y = (client.bottom - panelHeight - (waiting ? GameConst::ChatPanelHeight : 0)) / 2;
-    return {x, y, x + panelWidth, y + panelHeight};
+    return PanelRect(client, waiting);
 }
 
 void PaintRect(HDC dc, const RECT& rect, COLORREF color)
@@ -27,22 +32,47 @@ void PaintRect(HDC dc, const RECT& rect, COLORREF color)
     FillRect(dc, &rect, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
 }
 
-void DrawBackdrop(HDC dc, HDC sprites, const RECT& client, const RECT& panel)
+void DrawBackdropImage(HDC dc, HBITMAP image, int width, int height)
+{
+    BITMAP bitmap{};
+    if (!image || width <= 0 || height <= 0 || !GetObjectW(image, sizeof(bitmap), &bitmap)) return;
+    const HDC source = CreateCompatibleDC(dc);
+    if (!source) return;
+    const auto original = SelectObject(source, image);
+    if (original && original != HGDI_ERROR)
+    {
+        int sourceWidth = bitmap.bmWidth, sourceHeight = bitmap.bmHeight;
+        if (static_cast<long long>(sourceWidth) * height > static_cast<long long>(sourceHeight) * width)
+            sourceWidth = std::max(1, MulDiv(sourceHeight, width, height));
+        else
+            sourceHeight = std::max(1, MulDiv(sourceWidth, height, width));
+        const int saved = SaveDC(dc);
+        SetStretchBltMode(dc, HALFTONE);
+        SetBrushOrgEx(dc, 0, 0, nullptr);
+        StretchBlt(dc, 0, 0, width, height, source, (bitmap.bmWidth - sourceWidth) / 2,
+            bitmap.bmHeight - sourceHeight, sourceWidth, sourceHeight, SRCCOPY);
+        RestoreDC(dc, saved);
+        SelectObject(source, original);
+    }
+    DeleteDC(source);
+}
+
+void DrawBackdrop(HDC dc, HDC sprites, HBITMAP backdrop, const RECT& client, const RECT& panel)
 {
     const int horizon = client.bottom * 3 / 4;
     TRIVERTEX colors[] = {{0, 0, 0x4800, 0x9a00, 0xf000, 0}, {client.right, horizon, 0xc600, 0xec00, 0xff00, 0}};
     GRADIENT_RECT gradient{0, 1};
     GradientFill(dc, colors, 2, &gradient, 1, GRADIENT_FILL_RECT_V);
-    PaintRect(dc, {0, horizon, client.right, client.bottom}, RGB(242, 199, 104));
-    PaintRect(dc, {0, horizon, client.right, horizon + 5}, ink);
-    PaintRect(dc, {0, horizon + 22, client.right, horizon + 26}, RGB(255, 231, 158));
+    DrawBackdropImage(dc, backdrop, client.right, horizon);
+    TRIVERTEX sand[] = {{0, horizon, 0xf300, 0xcd00, 0x8300, 0},
+        {client.right, client.bottom, 0xfc00, 0xe300, 0xb000, 0}};
+    GradientFill(dc, sand, 2, &gradient, 1, GRADIENT_FILL_RECT_V);
+    PaintRect(dc, {0, horizon, client.right, horizon + 3}, RGB(111, 151, 83));
+    PaintRect(dc, {0, horizon + 22, client.right, horizon + 25}, RGB(255, 241, 202));
 
     if (!sprites) return;
 
     constexpr COLORREF transparent = RGB(255, 255, 255);
-    TransparentBlt(dc, client.right / 12, client.bottom / 7, 108, 54, sprites, 100, 90, 48, 24, transparent);
-    TransparentBlt(dc, client.right * 4 / 5, client.bottom / 9, 132, 66, sprites, 100, 90, 48, 24, transparent);
-    StretchBlt(dc, 0, horizon - 108, client.right, 108, sprites, 2, 200, 432, 64, SRCCOPY);
     if (panel.left >= 150)
     {
         TransparentBlt(dc, panel.left - 147, horizon - 104, 128, 128,
@@ -65,6 +95,7 @@ void ConnectScreen::LimitWindowSize(HWND window, MINMAXINFO& limits) const
 bool ConnectScreen::Create(HWND window, HINSTANCE instance)
 {
     sprites_ = LoadBitmapW(instance, MAKEINTRESOURCEW(IDB_BITMAP1));
+    backdrop_ = LoadBitmapW(instance, MAKEINTRESOURCEW(IDB_MENU_BACKGROUND));
     font_ = CreateFontW(-18, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
         OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Malgun Gothic");
     const struct { Control id; const wchar_t* type; const wchar_t* text; DWORD style; DWORD extendedStyle; } controls[] = {
@@ -79,7 +110,7 @@ bool ConnectScreen::Create(HWND window, HINSTANCE instance)
         {Status, L"STATIC", L"", SS_LEFT, 0},
         {WaitingTitle, L"STATIC", L"", SS_CENTER, 0},
         {WaitingRoom, L"STATIC", L"", SS_CENTER, 0},
-        {WaitingPlayer, L"STATIC", L"", SS_LEFT, 0},
+        {WaitingPlayer, L"STATIC", L"", SS_LEFT | SS_NOPREFIX, 0},
         {WaitingOpponent, L"STATIC", L"", SS_LEFT, 0},
         {WaitingHint, L"STATIC", L"", SS_CENTER, 0},
         {LeaveButton, L"BUTTON", L"방 나가기", BS_OWNERDRAW | WS_TABSTOP, 0}
@@ -145,18 +176,17 @@ void ConnectScreen::ShowConnect(HWND window)
 {
     waiting_ = false;
     Hide(window);
+    for (int id = WaitingTitle; id <= WaitingHint; ++id)
+        SetDlgItemTextW(window, id, L"");
     for (int id = IpLabel; id <= Status; ++id)
         ShowWindow(GetDlgItem(window, id), SW_SHOW);
     Layout(window);
 }
 
-void ConnectScreen::ShowWaiting(HWND window, bool matched)
+void ConnectScreen::ShowWaiting(HWND window, bool matched, int roomNumber, const std::wstring& nickname)
 {
-    wchar_t room[11]{}, nickname[MAX_NICK]{};
-    GetDlgItemTextW(window, RoomNumber, room, ARRAYSIZE(room));
-    GetDlgItemTextW(window, Nickname, nickname, ARRAYSIZE(nickname));
     SetDlgItemTextW(window, WaitingTitle, matched ? L"매칭 완료!" : L"상대를 기다리고 있어요");
-    const std::wstring roomText = std::wstring(L"대기실 · 방 ") + room;
+    const std::wstring roomText = L"대기실 · 방 " + std::to_wstring(roomNumber);
     SetDlgItemTextW(window, WaitingRoom, roomText.c_str());
     const std::wstring playerText = std::wstring(L"나 · 입장 완료\n") + nickname;
     SetDlgItemTextW(window, WaitingPlayer, playerText.c_str());
@@ -188,10 +218,16 @@ void ConnectScreen::Paint(HWND window) const
     const HDC dc = BeginPaint(window, &paint);
     RECT client{};
     GetClientRect(window, &client);
-    const RECT panel = PanelRect(window, waiting_);
+    PaintContent(dc, client);
+    EndPaint(window, &paint);
+}
+
+void ConnectScreen::PaintContent(HDC dc, const RECT& client) const
+{
+    const RECT panel = PanelRect(client, waiting_);
     const HDC sprites = sprites_ ? CreateCompatibleDC(dc) : nullptr;
     const HGDIOBJ original = sprites ? SelectObject(sprites, sprites_) : nullptr;
-    DrawBackdrop(dc, original ? sprites : nullptr, client, panel);
+    DrawBackdrop(dc, original ? sprites : nullptr, backdrop_, client, panel);
 
     RECT shadow = panel;
     OffsetRect(&shadow, 8, 8);
@@ -218,7 +254,6 @@ void ConnectScreen::Paint(HWND window) const
         DrawTextW(dc, L"피카츄 배구", -1, &title, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     }
     if (sprites) DeleteDC(sprites);
-    EndPaint(window, &paint);
 }
 
 HBRUSH ConnectScreen::PaintLabel(HDC dc) const
@@ -263,6 +298,8 @@ void ConnectScreen::Destroy(HWND window)
         if (const HWND control = GetDlgItem(window, id)) DestroyWindow(control);
     if (font_) DeleteObject(font_);
     if (sprites_) DeleteObject(sprites_);
+    if (backdrop_) DeleteObject(backdrop_);
     font_ = nullptr;
     sprites_ = nullptr;
+    backdrop_ = nullptr;
 }

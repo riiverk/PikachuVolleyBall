@@ -52,6 +52,43 @@
 
 별도 에셋이나 프로토콜 변경 없이 기존 경고 비트맵을 사용한다. 자동 검증은 화면에 표시하지 않는 Win32 렌더러와 실제 TCP 상태 패킷으로 양쪽 플레이어의 표시·해제·이동·종료 전환을 검사한다.
 
+## 12/4 구름 연출 이식
+
+김경준 작업. 원본 48×24 구름 스프라이트를 96×48로 그리며, 구름 7개가 서로 다른 높이에서 원본의 1~5픽셀/16ms 속도로 오른쪽으로 흐른다. 구름 전체가 오른쪽을 벗어나면 왼쪽 바깥에서 다시 들어온다. 추가 이미지나 GDI 자원은 생성하지 않는다.
+
+연결 후 경과한 클라이언트 시간을 사용하므로 서버 상태 수신이 잠시 멈추거나 스테이지가 바뀌어 틱이 초기화되어도 위치가 되돌아가지 않는다. 스테이지 종료·최종 결과 화면에서도 계속 움직이며, 방을 나갔다 다시 접속하면 연출 시간을 초기화한다. 화면을 다시 그리는 횟수로 위치를 누적하지 않아 프레임 속도가 달라도 같은 시간에는 같은 위치를 그린다.
+
+## 12/5 대기 화면의 방 번호·닉네임 표시
+
+김경준 작업. 대기 화면은 편집 중인 접속 입력칸 대신 실제 `JOIN_ROOM` 요청에 사용한 방 번호와 닉네임을 표시한다. 방 번호의 앞자리 0은 정리하며, 한글·최대 길이 닉네임도 그대로 표시한다. 대기 중에서 매칭 완료로 바뀌어도 입장 정보를 유지하고, 방을 나가면 입장 정보와 대기 화면의 문구를 비운다. 다른 방·닉네임으로 재접속하면 새 요청 정보로 갱신한다.
+
+보이지 않는 Win32 컨트롤과 실제 TCP 패킷으로 표시 내용, 매칭 전환, 재접속, 최대 방 번호·닉네임, 일반·최소 창 크기에서의 글자 맞춤을 검사한다.
+
+## 12/6 Renderer GDI 객체 해제
+
+김경준 작업. Renderer의 비트맵·DC·기존 선택 객체를 한 묶음으로 해제하고 즉시 핸들을 비운다. 정상 종료뿐 아니라 일부 자원만 생성된 상태에서도 DC를 먼저 정리해 선택된 비트맵이 남지 않도록 한다. 비트맵 선택 실패의 `HGDI_ERROR`도 초기화 실패로 처리한다. 경고 비트맵·결과 화면 글꼴도 함께 해제하며, 중복 `Shutdown()`과 소멸자 호출은 안전하게 처리한다.
+
+자동 검증은 경기·각성·스파이크 잔상·스테이지 종료·최종 결과 화면을 실제로 그린 뒤 반복 재초기화, 일부 초기화 상태, 창 파괴 후 종료에서 프로세스의 GDI 객체 수가 기존 값으로 돌아오는지 검사한다.
+
+## 접속·대기 화면 배경
+
+접속·대기 화면은 `Client/Resources/images/menu_background.bmp`의 고해상도 하늘·언덕 배경을 사용한다. 그림은 비율을 유지해 영역을 채우고 HALFTONE으로 축소하며, 원래의 낮은 해상도 산·구름 스프라이트는 이 화면에서 사용하지 않는다. 피카츄·메뉴는 기존 그래픽을 유지하고 모래 코트에는 부드러운 색상 변화를 적용한다. 배경은 실행 파일에 비트맵 리소스로 포함되며 화면 종료 시 해제한다.
+
+배경은 내장 imagegen 도구로 생성한 이미지를 화질 손실 없이 RGB BMP로 변환했다. 생성 프롬프트:
+
+<details>
+<summary>배경 생성 프롬프트</summary>
+
+```text
+Use case: stylized-concept
+Asset type: production 2D volleyball game menu background, not a screenshot or UI mockup.
+Primary request: A beautiful clean panoramic countryside background that replaces an enlarged noisy pixel mountain strip. Wide 2.35:1 landscape composition, ideally 2048 by 864 pixels. Sunny soft blue sky with a few airy rounded white clouds in the upper corners, distant hazy blue-green mountain silhouettes, and gently overlapping lush green hills along the lower third. The hills should rise gently at the sides and leave the center visually calm behind a centered menu. Bring the green hill bases right to the bottom edge; no foreground ground plane is needed, because the game renders its golden sand court separately below this image.
+Style/medium: polished hand-painted 2D casual game background, anime-inspired landscape, smooth clean color transitions and soft organic contours, restrained outlines, cheerful and natural. Sky-blue, sage green, soft teal, warm sunlight; moderate saturation that complements yellow pixel-art Pikachu characters and a navy/cream/gold menu.
+Constraints: Background art only. No characters, no Pokemon, no balls, no volleyball net, no buildings, no UI, no cards, no text, no symbols, no logos, no watermark. No pixel art, no dithering, no checkerboard texture, no scanlines, no grain or noisy small texture. Not photorealistic. Do not depict a frame or device.
+```
+
+</details>
+
 ## 구조
 
 ```text

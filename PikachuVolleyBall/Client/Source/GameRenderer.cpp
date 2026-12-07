@@ -138,24 +138,28 @@ void RenderReadyScreen(HWND hWnd)
 
 static void DrawCourt(HDC m1DC, HDC m2DC)
 {
+	constexpr int tile = GameConst::CourtTileSize;
+	constexpr int columns = GameConst::CourtRight / tile;
+	constexpr int skyRows = GameConst::MountainTopY / tile;
+	constexpr int groundTop = GameConst::GroundTopY;
 	if (stage_1)
-		StretchBlt(m1DC, 0, 500, 1200, 150, m2DC, mountain.Sx, mountain.Sy, mountain.w, mountain.h, SRCCOPY);
+		StretchBlt(m1DC, 0, GameConst::MountainTopY, 1200, 150, m2DC, mountain.Sx, mountain.Sy, mountain.w, mountain.h, SRCCOPY);
 	else
-		StretchBlt(m1DC, 0, 500, 1200, 150, m2DC, mountain.Sx, mountain.Sy, mountain.w, mountain.h, NOTSRCCOPY);
-	for (int i = 0; i < 23; ++i)
+		StretchBlt(m1DC, 0, GameConst::MountainTopY, 1200, 150, m2DC, mountain.Sx, mountain.Sy, mountain.w, mountain.h, NOTSRCCOPY);
+	for (int i = 0; i < columns; ++i)
 	{
-		for (int j = 0; j < 10; ++j)
+		for (int j = 0; j < skyRows; ++j)
 		{
 			if (stage_1)
-				StretchBlt(m1DC, 50 * i, 50 * j, 50, 50, m2DC, sky.Sx, sky.Sy, sky.w, sky.h, SRCCOPY);
+				StretchBlt(m1DC, tile * i, tile * j, tile, tile, m2DC, sky.Sx, sky.Sy, sky.w, sky.h, SRCCOPY);
 			else
-				StretchBlt(m1DC, 50 * i, 50 * j, 50, 50, m2DC, sky.Sx, sky.Sy, sky.w, sky.h, NOTSRCCOPY);
+				StretchBlt(m1DC, tile * i, tile * j, tile, tile, m2DC, sky.Sx, sky.Sy, sky.w, sky.h, NOTSRCCOPY);
 		}
-		StretchBlt(m1DC, 50 * i, 647, 50, 50, m2DC, groundRed.Sx, groundRed.Sy, groundRed.w, groundRed.h, SRCCOPY);
-		StretchBlt(m1DC, 50 * i, 747, 50, 50, m2DC, groundYellow.Sx, groundYellow.Sy, groundYellow.w, groundYellow.h, SRCCOPY);
-		if (i >= 1 && i < 22) StretchBlt(m1DC, 50 * i, 697, 50, 50, m2DC, groundLine.Sx, groundLine.Sy, groundLine.w, groundLine.h, SRCCOPY);
-		if (i == 0) StretchBlt(m1DC, 50 * i, 697, 50, 50, m2DC, groundLeft.Sx, groundLeft.Sy, groundLeft.w, groundLeft.h, SRCCOPY);
-		else if (i == 22)StretchBlt(m1DC, 50 * i, 697, 50, 50, m2DC, groundRight.Sx, groundRight.Sy, groundRight.w, groundRight.h, SRCCOPY);
+		StretchBlt(m1DC, tile * i, groundTop, tile, tile, m2DC, groundRed.Sx, groundRed.Sy, groundRed.w, groundRed.h, SRCCOPY);
+		StretchBlt(m1DC, tile * i, groundTop + 2 * tile, tile, tile, m2DC, groundYellow.Sx, groundYellow.Sy, groundYellow.w, groundYellow.h, SRCCOPY);
+		if (i >= 1 && i < columns - 1) StretchBlt(m1DC, tile * i, groundTop + tile, tile, tile, m2DC, groundLine.Sx, groundLine.Sy, groundLine.w, groundLine.h, SRCCOPY);
+		if (i == 0) StretchBlt(m1DC, tile * i, groundTop + tile, tile, tile, m2DC, groundLeft.Sx, groundLeft.Sy, groundLeft.w, groundLeft.h, SRCCOPY);
+		else if (i == columns - 1) StretchBlt(m1DC, tile * i, groundTop + tile, tile, tile, m2DC, groundRight.Sx, groundRight.Sy, groundRight.w, groundRight.h, SRCCOPY);
 	}
 
 	for (int i = 0; i < 7; ++i) {
@@ -165,9 +169,11 @@ static void DrawCourt(HDC m1DC, HDC m2DC)
 		cloud[i].x += cloud[i].vx;
 	}
 
-	for (int i = 0; i < 11; ++i)
-		TransparentBlt(m1DC, 550, 725 - 25 * i, 25, 25, m2DC, net.Sx, net.Sy, net.w, net.h, RGB(255, 255, 255));
-	TransparentBlt(m1DC, 550, 450, 25, 25, m2DC, net_Top.Sx, net_Top.Sy, net_Top.w, net_Top.h, RGB(255, 255, 255));
+	for (int y = GameConst::CourtBottom; y > GameConst::NetTop; y -= GameConst::NetWidth)
+		TransparentBlt(m1DC, GameConst::NetLeft, y, GameConst::NetWidth, GameConst::NetWidth,
+			m2DC, net.Sx, net.Sy, net.w, net.h, RGB(255, 255, 255));
+	TransparentBlt(m1DC, GameConst::NetLeft, GameConst::NetTop, GameConst::NetWidth, GameConst::NetWidth,
+		m2DC, net_Top.Sx, net_Top.Sy, net_Top.w, net_Top.h, RGB(255, 255, 255));
 }
 
 void RenderGameFrame(HWND hWnd)
@@ -192,36 +198,36 @@ void RenderGameFrame(HWND hWnd)
 		SelectObject(tempDC, tempBmp);
 		TransparentBlt(m1DC, p1.x + 35, 710, 100, 25, m2DC, shadow.Sx, shadow.Sy, shadow.w, shadow.h, RGB(255, 255, 255));
 		StretchBlt(tempDC, 0, 0, p1.w, p1.h, m2DC, p1.Sx + p1.w - 1, p1.Sy, -p1.w, p1.h, SRCCOPY);
-		TransparentBlt(m1DC, p1.x, p1.y, 170, 170, tempDC, 0, 0, p1.w, p1.h, RGB(255, 255, 255));
+		TransparentBlt(m1DC, p1.x, p1.y, GameConst::PlayerSize, GameConst::PlayerSize, tempDC, 0, 0, p1.w, p1.h, RGB(255, 255, 255));
 	}
 	else
 	{
 		TransparentBlt(m1DC, p1.x + 40, 710, 100, 25, m2DC, shadow.Sx, shadow.Sy, shadow.w, shadow.h, RGB(255, 255, 255));
-		TransparentBlt(m1DC, p1.x, p1.y, 170, 170, m2DC, p1.Sx, p1.Sy, p1.w, p1.h, RGB(255, 255, 255));
+		TransparentBlt(m1DC, p1.x, p1.y, GameConst::PlayerSize, GameConst::PlayerSize, m2DC, p1.Sx, p1.Sy, p1.w, p1.h, RGB(255, 255, 255));
 	}
 
 	//p2
 	if (isSlide_Right_2)
 	{
 		TransparentBlt(m1DC, p2.x + 40, 710, 100, 25, m2DC, shadow.Sx, shadow.Sy, shadow.w, shadow.h, RGB(255, 255, 255));
-		TransparentBlt(m1DC, p2.x, p2.y, 170, 170, m2DC, p2.Sx, p2.Sy, p2.w, p2.h, RGB(255, 255, 255));
+		TransparentBlt(m1DC, p2.x, p2.y, GameConst::PlayerSize, GameConst::PlayerSize, m2DC, p2.Sx, p2.Sy, p2.w, p2.h, RGB(255, 255, 255));
 	}
 	else
 	{
 		SelectObject(tempDC, tempBmp);
 		TransparentBlt(m1DC, p2.x + 35, 710, 100, 25, m2DC, shadow.Sx, shadow.Sy, shadow.w, shadow.h, RGB(255, 255, 255));
 		StretchBlt(tempDC, 0, 0, p2.w, p2.h, m2DC, p2.Sx + p2.w - 1, p2.Sy, -p2.w, p2.h, SRCCOPY);
-		TransparentBlt(m1DC, p2.x, p2.y, 170, 170, tempDC, 0, 0, p2.w, p2.h, RGB(255, 255, 255));
+		TransparentBlt(m1DC, p2.x, p2.y, GameConst::PlayerSize, GameConst::PlayerSize, tempDC, 0, 0, p2.w, p2.h, RGB(255, 255, 255));
 	}
 
 	if (!gameover_1 && !gameover_2)
 	{
 		if (spike) {
 			Afterimages(ball.x, ball.y, ball.vx, ball.vy, afterimage);
-			TransparentBlt(m1DC, afterimage[1].x, afterimage[1].y, 100, 100, m2DC, afterimage[1].Sx, afterimage[0].Sy, ball.w, ball.h, RGB(255, 255, 255));
-			TransparentBlt(m1DC, afterimage[0].x, afterimage[0].y, 100, 100, m2DC, afterimage[0].Sx, afterimage[1].Sy, ball.w, ball.h, RGB(255, 255, 255));
+			TransparentBlt(m1DC, afterimage[1].x, afterimage[1].y, GameConst::BallSize, GameConst::BallSize, m2DC, afterimage[1].Sx, afterimage[0].Sy, ball.w, ball.h, RGB(255, 255, 255));
+			TransparentBlt(m1DC, afterimage[0].x, afterimage[0].y, GameConst::BallSize, GameConst::BallSize, m2DC, afterimage[0].Sx, afterimage[1].Sy, ball.w, ball.h, RGB(255, 255, 255));
 		}
-		TransparentBlt(m1DC, ball.x, ball.y, 100, 100, m2DC, ball.Sx, ball.Sy, ball.w, ball.h, RGB(255, 255, 255));
+		TransparentBlt(m1DC, ball.x, ball.y, GameConst::BallSize, GameConst::BallSize, m2DC, ball.Sx, ball.Sy, ball.w, ball.h, RGB(255, 255, 255));
 	}
 
 	if (stage_2)

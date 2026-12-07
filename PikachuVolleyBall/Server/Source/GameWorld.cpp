@@ -1,6 +1,7 @@
 #include "GameWorld.h"
 #include "PlayerMovement.h"
 #include "BallPhysics.h"
+#include <algorithm>
 #include <stdexcept>
 
 GameWorld::GameWorld()
@@ -33,35 +34,29 @@ void GameWorld::Reset(int stage, int serveSide)
     stage_ = stage;
     state_ = GameStatePacket{};
     events_.clear();
+    players_ = {};
+    scores_.fill(0);
     for (int i = 0; i < GameConst::PlayerCount; ++i)
     {
-        scores_[i] = 0;
         state_.p[i].x = GameConst::PlayerStartX[i];
         state_.p[i].y = GameConst::PlayerGroundY;
         state_.p[i].evil = awakened[i];
-        previousInputs_[i] = 0;
-        playerInputs_[i] = PlayerInput{};
-        velocityY_[i] = 0;
-        walkTicks_[i] = 0;
-        slideCount_[i] = 0;
-        slideDirection_[i] = 0;
     }
     ResetBall(serveSide);
 }
 
-void GameWorld::Update(const std::uint8_t inputs[2])
+void GameWorld::Update(const std::uint8_t inputs[GameConst::PlayerCount])
 {
     if (inputs == nullptr) throw std::invalid_argument("inputs must contain two player key states");
     if (state_.phase != Phase::Ready && state_.phase != Phase::Playing) return;
 
-    const PlayerState previousPlayers[GameConst::PlayerCount] = {state_.p[0], state_.p[1]};
+    PlayerState previousPlayers[GameConst::PlayerCount];
+    std::copy_n(state_.p, GameConst::PlayerCount, previousPlayers);
     ApplyInputs(inputs);
     state_.phase = Phase::Playing;
+    // Send both slide starts before any jump or spike events from this tick.
     StartSlides();
-    MovePlayers();
-    JumpPlayers();
-    SlidePlayers();
-    UpdatePlayerFrames(previousPlayers);
+    UpdatePlayers(previousPlayers);
     UpdateBall(previousPlayers);
     CheckScore();
     ++state_.tick;
@@ -71,91 +66,82 @@ void GameWorld::StartSlides()
 {
     for (int i = 0; i < GameConst::PlayerCount; ++i)
     {
-        const Action before = state_.p[i].action;
-        StartPlayerSlide(state_.p[i], playerInputs_[i], slideCount_[i], slideDirection_[i]);
-        if (before != Action::Slide && state_.p[i].action == Action::Slide)
+        PlayerState& player = state_.p[i];
+        PlayerRuntime& runtime = players_[i];
+        const Action before = player.action;
+        StartPlayerSlide(player, runtime.input, runtime.slideCount, runtime.slideDirection);
+        if (before != Action::Slide && player.action == Action::Slide)
             events_.push_back({EventKind::Slide, static_cast<std::uint8_t>(i)});
     }
 }
 
-void GameWorld::SlidePlayers()
+void GameWorld::UpdatePlayers(const PlayerState (&previousPlayers)[GameConst::PlayerCount])
 {
     for (int i = 0; i < GameConst::PlayerCount; ++i)
-        UpdatePlayerSlide(state_.p[i], i, slideCount_[i], slideDirection_[i]);
+    {
+        PlayerState& player = state_.p[i];
+        PlayerRuntime& runtime = players_[i];
+        MovePlayerHorizontally(player, runtime.input, i);
+
+        const Action before = player.action;
+        UpdatePlayerJump(player, runtime.input, runtime.velocityY);
+        const auto side = static_cast<std::uint8_t>(i);
+        if (runtime.input.jump && (player.action == Action::Jump || player.action == Action::Spike))
+            events_.push_back({EventKind::Jump, side});
+        if (before != Action::Spike && player.action == Action::Spike)
+            events_.push_back({EventKind::Spike, side});
+
+        UpdatePlayerSlide(player, i, runtime.slideCount, runtime.slideDirection);
+        UpdatePlayerFrame(player, runtime, previousPlayers[i]);
+    }
 }
 
-void GameWorld::UpdatePlayerFrames(const PlayerState (&previousPlayers)[GameConst::PlayerCount])
+void GameWorld::UpdatePlayerFrame(PlayerState& player, PlayerRuntime& runtime, const PlayerState& previous)
 {
     constexpr std::array walkFrames{0, 1, 2, 3, 4, 3, 2, 1};
     constexpr int ticksPerWalkFrame = 4;
     constexpr int walkCycleTicks = static_cast<int>(walkFrames.size()) * ticksPerWalkFrame;
     constexpr int jumpDurationTicks = 1 - 2 * GameConst::JumpPower / GameConst::JumpGravity;
-    for (int i = 0; i < GameConst::PlayerCount; ++i)
+    if (player.action == Action::Move && player.x != previous.x)
     {
-        PlayerState& player = state_.p[i];
-        const PlayerState& previous = previousPlayers[i];
-        if (player.action == Action::Move && player.x != previous.x)
-        {
-            player.frame = static_cast<std::uint16_t>(walkFrames[walkTicks_[i] / ticksPerWalkFrame]);
-            walkTicks_[i] = (walkTicks_[i] + 1) % walkCycleTicks;
-            continue;
-        }
-
-        walkTicks_[i] = 0;
-        if (player.action == Action::Jump)
-        {
-            // Velocity advances once per tick, so each jump starts its own frame sequence.
-            const int airborneTicks = (velocityY_[i] - GameConst::JumpPower) / GameConst::JumpGravity;
-            const int ticksToLand = jumpDurationTicks - airborneTicks;
-            if (airborneTicks <= 3) player.frame = 0;
-            else if (ticksToLand <= 8) player.frame = ticksToLand <= 5 ? 4 : 3;
-            else player.frame = static_cast<std::uint16_t>(1 + ((airborneTicks - 4) / 2) % 2);
-        }
-        else if (player.action == Action::Slide)
-        {
-            // The slide update has already consumed this tick from the remaining count.
-            const int remaining = slideCount_[i];
-            player.frame = remaining >= 30 ? 0 : remaining >= 16 ? 1 : 2;
-        }
-        else if (player.action == Action::Idle || player.action == Action::Move || player.action != previous.action)
-            player.frame = 0;
+        player.frame = static_cast<std::uint16_t>(walkFrames[runtime.walkTicks / ticksPerWalkFrame]);
+        runtime.walkTicks = (runtime.walkTicks + 1) % walkCycleTicks;
+        return;
     }
-}
 
-void GameWorld::MovePlayers()
-{
-    for (int i = 0; i < GameConst::PlayerCount; ++i)
-        MovePlayerHorizontally(state_.p[i], playerInputs_[i], i);
-}
-
-void GameWorld::JumpPlayers()
-{
-    for (int i = 0; i < GameConst::PlayerCount; ++i)
+    runtime.walkTicks = 0;
+    if (player.action == Action::Jump)
     {
-        const Action before = state_.p[i].action;
-        UpdatePlayerJump(state_.p[i], playerInputs_[i], velocityY_[i]);
-        const Action after = state_.p[i].action;
-        const auto player = static_cast<std::uint8_t>(i);
-        if (playerInputs_[i].jump && (after == Action::Jump || after == Action::Spike))
-            events_.push_back({EventKind::Jump, player});
-        if (before != Action::Spike && after == Action::Spike)
-            events_.push_back({EventKind::Spike, player});
+        // Velocity advances once per tick, so each jump starts its own frame sequence.
+        const int airborneTicks = (runtime.velocityY - GameConst::JumpPower) / GameConst::JumpGravity;
+        const int ticksToLand = jumpDurationTicks - airborneTicks;
+        if (airborneTicks <= 3) player.frame = 0;
+        else if (ticksToLand <= 8) player.frame = ticksToLand <= 5 ? 4 : 3;
+        else player.frame = static_cast<std::uint16_t>(1 + ((airborneTicks - 4) / 2) % 2);
     }
+    else if (player.action == Action::Slide)
+    {
+        // The slide update has already consumed this tick from the remaining count.
+        const int remaining = runtime.slideCount;
+        player.frame = remaining >= GameConst::SlideRiseThreshold ? 0 : remaining >= GameConst::SlideGroundFrames ? 1 : 2;
+    }
+    else if (player.action == Action::Idle || player.action == Action::Move || player.action != previous.action)
+        player.frame = 0;
 }
 
-void GameWorld::ApplyInputs(const std::uint8_t inputs[2])
+void GameWorld::ApplyInputs(const std::uint8_t inputs[GameConst::PlayerCount])
 {
     if (inputs == nullptr) throw std::invalid_argument("inputs must contain two player key states");
-    for (int i = 0; i < 2; ++i)
+    for (int i = 0; i < GameConst::PlayerCount; ++i)
     {
-        playerInputs_[i] = DecodePlayerInput(inputs[i], previousInputs_[i], state_.p[i].action);
-        previousInputs_[i] = playerInputs_[i].held;
+        PlayerInput& input = players_[i].input;
+        input = DecodePlayerInput(inputs[i], input.held, state_.p[i].action);
     }
 }
 
 const PlayerInput& GameWorld::GetPlayerInput(int index) const
 {
-    return playerInputs_.at(index);
+    return players_.at(index).input;
 }
 void GameWorld::ResetBall(int serveSide)
 {
@@ -164,7 +150,7 @@ void GameWorld::ResetBall(int serveSide)
 }
 
 void GameWorld::UpdateBall() { UpdateBall(state_.p); }
-void GameWorld::UpdateBall(const PlayerState (&previousPlayers)[2])
+void GameWorld::UpdateBall(const PlayerState (&previousPlayers)[GameConst::PlayerCount])
 {
     const BallState previous = state_.ball;
     BallState next = previous;
@@ -191,13 +177,13 @@ void GameWorld::UpdateBall(const PlayerState (&previousPlayers)[2])
 
 void GameWorld::CheckScore()
 {
-    constexpr float floorY = GameConst::CourtBottom - GameConst::BallCollisionSize;
-    if (state_.phase != Phase::Playing || state_.ball.y < floorY) return;
+    if (state_.phase != Phase::Playing || state_.ball.y < GameConst::BallFloorY) return;
 
     constexpr float netCenterX = (GameConst::NetLeft + GameConst::NetRight) / 2.0f;
     const float ballCenterX = state_.ball.x + GameConst::BallCenterX;
     const std::uint8_t scorer = ballCenterX < netCenterX ? 1 : 0;
-    GameEvent event{EventKind::Score, scorer, {scores_[0], scores_[1]}};
+    GameEvent event{EventKind::Score, scorer};
+    std::copy(scores_.begin(), scores_.end(), event.score);
     ++event.score[scorer];
     events_.push_back(event);
     ++scores_[scorer];
@@ -208,7 +194,7 @@ void GameWorld::CheckScore()
         return;
     }
 
-    state_.ball.y = floorY;
+    state_.ball.y = GameConst::BallFloorY;
     state_.ball.vx = 0;
     state_.ball.vy = 0;
     state_.ball.spike = 0;
@@ -239,7 +225,7 @@ bool GameWorld::IsStageOver() const
 
 int GameWorld::GetLoser() const
 {
-    if (scores_[0] >= GameConst::WinningScore) return 1;
-    if (scores_[1] >= GameConst::WinningScore) return 0;
+    for (int i = 0; i < GameConst::PlayerCount; ++i)
+        if (scores_[i] >= GameConst::WinningScore) return 1 - i;
     return -1;
 }
