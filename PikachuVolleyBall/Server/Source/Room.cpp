@@ -76,7 +76,7 @@ bool Room::ConfirmJoin(int idx)
     matched.myIndex = 0;
     if (players_[0]->SendPacket(reinterpret_cast<const char*>(&matched), sizeof(matched)))
         return Start();
-    return true;
+    return false;
 }
 
 DWORD WINAPI Room::RoomThread(LPVOID arg)

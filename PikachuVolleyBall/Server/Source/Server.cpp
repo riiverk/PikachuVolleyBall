@@ -146,6 +146,15 @@ void Server::AcceptLoop()
             closesocket(accepted);
             continue;
         }
+        DWORD sendTimeout = 3000;
+        if (setsockopt(accepted, SOL_SOCKET, SO_SNDTIMEO,
+            (const char*)&sendTimeout, sizeof(sendTimeout)) == SOCKET_ERROR)
+        {
+            err_display("setsockopt()");
+            SetError(WSAGetLastError());
+            closesocket(accepted);
+            continue;
+        }
         ClientSession* session = new (std::nothrow) ClientSession(accepted, &rooms_);
         if (!session)
         {
