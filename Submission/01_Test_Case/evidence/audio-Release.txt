@@ -1,0 +1,3 @@
+PASS: TCP event audio, simultaneous playback, repeated effects and cleanup
+PASS: TCP stage BGM start, switch, result, leave, forfeit and connection loss
+PASS: score and stage-ending sounds wait for their scoreboard and result frames

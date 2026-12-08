@@ -1,0 +1,11 @@
+PASS: floor scoring, five-point stage results, loser awakening and reset
+PASS: game events for action starts, accepted hits and scores are drained once
+PASS: game client scene transitions and return to connect
+PASS: renderer initialization, shutdown and GDI resource ownership
+PASS: rendered GDI lifecycle, repeated reinitialization, partial failure and destroyed-window cleanup
+PASS: renderer draws the court, player poses, ball rotation, serves, spike trails and scores
+PASS: stage-two sky/mountain inversion, original foreground colors and stage-one restoration
+PASS: cloud sprites, local time, frame independence, wrapping, long uptime and stage/result continuity
+PASS: awakening warning for both players, stage/phase gating, clearing, movement, layering and canvas bounds
+PASS: classic final-result GDI rendering, local score order, winner/loser titles and native button layout
+FAIL: connection forms release the menu background bitmap and font; before=9, after=27

@@ -1,0 +1,1326 @@
+{
+  "date": "2026-12-08",
+  "base_commit": "317f57c4fa85f291dc4fb3eb621486a8cc2e6137",
+  "branch": "submission",
+  "total": 43,
+  "automated": 38,
+  "manual": 5,
+  "counts": {
+    "PASS": 43
+  },
+  "auto_counts": {
+    "PASS": 38
+  },
+  "source_sha256": "b77b9bb6ce7464515516d766638ed473c48d17ded86be8605685b8746f9bbc88",
+  "cases": [
+    {
+      "name": "프로토콜 번호와 패킷 크기",
+      "steps": "12개 패킷의 헤더, 크기와 INPUT 바이트를 검사하고 AllPacketsFit 정적 검사를 컴파일한다.",
+      "expected": "패킷 번호 1~12, 3바이트 헤더와 각 구조체 크기가 일치하고 최대 버퍼를 넘지 않는다.",
+      "groups": [
+        "ProtocolTest"
+      ],
+      "kind": "tests",
+      "id": "자동-01",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            452
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            455
+          ]
+        }
+      ],
+      "actual": "12개 패킷의 번호와 구조체 크기가 정의와 일치했고, INPUT의 실제 전송 바이트도 예상값과 같았다. 모든 패킷이 최대 수신 버퍼 안에 들어가는 정적 검사도 통과했다."
+    },
+    {
+      "name": "서버 기동과 세션 수락",
+      "steps": "리스너 생성과 사용 중인 포트 거부를 확인한다. 한 번에 6개 클라이언트를 연결한 뒤 서버를 종료하는 과정을 6회 반복하고 대기 중 종료와 동시 종료를 시험한다.",
+      "expected": "매회 6개 연결을 수락해 누적 36회 접속을 처리하고 재기동과 종료 뒤 세션을 정리한다. 사용 중인 포트는 거부한다.",
+      "groups": [
+        "ServerConnectTest",
+        "ServerAcceptTest"
+      ],
+      "kind": "tests",
+      "id": "자동-02",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            18,
+            127
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            18,
+            127
+          ]
+        }
+      ],
+      "actual": "한 번에 6개 연결을 수락하는 시험을 6회 반복해 누적 36회 접속을 확인했다. 매회 서버를 종료하면 세션이 정리됐고 재기동할 수 있었다. 사용 중인 포트 거부와 대기 중·동시 종료도 정상 처리했다."
+    },
+    {
+      "name": "TCP 분할과 연속 수신",
+      "steps": "패킷을 1바이트씩 나누거나 두 개를 붙여 보내고 EOF와 잘린 스트림을 전달한다.",
+      "expected": "TCP 경계와 무관하게 완전한 패킷만 처리하고 미완성 수신과 EOF를 구분한다.",
+      "groups": [
+        "FragmentedTest",
+        "CoalescedTest",
+        "ShortAndInvalidTest",
+        "SessionThreadTest"
+      ],
+      "kind": "tests",
+      "id": "자동-03",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            453,
+            454,
+            455,
+            509
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            456,
+            457,
+            458,
+            512
+          ]
+        }
+      ],
+      "actual": "1바이트씩 나뉜 패킷과 한 번에 붙여 보낸 두 패킷을 정상 복원했다. 잘린 패킷은 완전한 패킷으로 처리하지 않았고 정상 EOF와 수신 오류를 구분했다."
+    },
+    {
+      "name": "클라이언트 패킷 검사와 상태 캐시 초기화",
+      "steps": "크기가 작거나 큰 헤더, 알 수 없는 타입과 타입별 길이 불일치를 보낸다. 기존 GAME_STATE를 저장한 뒤 GAME_START와 새 상태를 차례로 전달한다.",
+      "expected": "잘못된 패킷은 처리하지 않고 연결 오류를 기록한다. 새 스테이지 시작 시 이전 상태 캐시를 비우고 새 상태만 조회한다.",
+      "groups": [
+        "ClientReceiveTest",
+        "ClientProcessPacketTest"
+      ],
+      "kind": "tests",
+      "id": "자동-04",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            582,
+            583
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            585,
+            586
+          ]
+        }
+      ],
+      "actual": "크기가 범위를 벗어나거나 타입과 길이가 맞지 않는 서버 패킷은 수신을 종료하고 처리하지 않았다. GAME_START를 받으면 기존 GAME_STATE 캐시를 비웠고, 다음 상태가 도착한 뒤에는 그 새 상태를 조회했다."
+    },
+    {
+      "name": "서버 송신과 동시성",
+      "steps": "잘못된 송신 인자를 검사하고 두 송신자의 200개 패킷과 양방향 송수신을 확인한다.",
+      "expected": "패킷이 서로 섞이지 않고 완전한 프레임으로 도착하며 잘못된 인자는 거부된다.",
+      "groups": [
+        "SessionSendTest",
+        "SessionSendFrameIntegrityTest"
+      ],
+      "kind": "tests",
+      "id": "자동-05",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            519,
+            520
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            522,
+            523
+          ]
+        }
+      ],
+      "actual": "잘못된 버퍼와 헤더는 전송을 거부했다. 두 송신자가 보낸 200개 패킷과 동시 송신 프레임이 서로 섞이지 않았으며 양방향 통신도 유지됐다."
+    },
+    {
+      "name": "접속 입력과 입장 요청",
+      "steps": "IP, 방 번호, 한글 닉네임의 정상값과 빈 값, 길이 초과, 접속 거절 후 재시도를 시험한다.",
+      "expected": "유효한 요청만 JOIN_ROOM으로 전송하고 오류 후 같은 클라이언트에서 재시도할 수 있다.",
+      "groups": [
+        "GameClientJoinTest",
+        "JoinRoomSendTest",
+        "ClientFailureTest"
+      ],
+      "kind": "tests",
+      "id": "자동-06",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            456,
+            457,
+            510
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            459,
+            460,
+            513
+          ]
+        }
+      ],
+      "actual": "올바른 IP·방 번호·UTF-8 닉네임은 입장 패킷으로 전달됐다. 빈 값과 범위·길이 오류는 거부했고 접속 실패 후 같은 클라이언트에서 재시도할 수 있었다."
+    },
+    {
+      "name": "방 입장과 두 플레이어 매칭",
+      "steps": "같은 방과 다른 방에 접속하고 동시 입장 및 서버 입장 응답을 처리한다.",
+      "expected": "각 방에 0/1 좌석을 배정하고 같은 방의 두 명이 매칭되어 경기로 전환된다.",
+      "groups": [
+        "RoomJoinTest",
+        "GameClientNetEventTest"
+      ],
+      "kind": "tests",
+      "id": "자동-07",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            485,
+            536
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            488,
+            539
+          ]
+        }
+      ],
+      "actual": "같은 방의 두 참가자에게 0번과 1번 좌석을 배정하고 대기에서 매칭·경기 시작으로 전환했다. 다른 방의 참가자는 서로 분리됐다."
+    },
+    {
+      "name": "정원 초과와 잘못된 요청 분기",
+      "steps": "세 번째 접속자의 입장과 잘못된 패킷 분기, 방 밖 INPUT, LEAVE를 시험한다.",
+      "expected": "정원 초과 응답을 처리하고 방 밖 입력과 예상하지 않은 패킷이 경기 상태를 바꾸지 않는다.",
+      "groups": [
+        "ProcessPacketTest",
+        "GameClientNetEventTest"
+      ],
+      "kind": "tests",
+      "id": "자동-08",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            485,
+            535
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            488,
+            538
+          ]
+        }
+      ],
+      "actual": "정원이 찬 방에는 추가 참가자를 넣지 않고 정원 초과 응답을 처리했다. 방 밖 입력과 예상하지 않은 타입의 패킷은 경기 입력으로 적용되지 않았다."
+    },
+    {
+      "name": "방 삭제와 방 번호 재사용",
+      "steps": "대기 중 LEAVE, 방 삭제, 없는 방 삭제, 동시 입장·삭제와 같은 방 번호 재입장을 시험한다.",
+      "expected": "모든 참가자가 나간 방과 세션을 정리하고 방 번호를 다시 사용할 수 있다.",
+      "groups": [
+        "RoomRemoveTest",
+        "ClientLeaveRoomTest"
+      ],
+      "kind": "tests",
+      "id": "자동-09",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            135,
+            572
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            135,
+            575
+          ]
+        }
+      ],
+      "actual": "대기 중 이탈과 방 삭제 후 참가 정보를 정리했고 같은 방 번호로 다시 입장할 수 있었다. 없는 방 삭제와 동시 입장·삭제 상황도 정상 처리했다."
+    },
+    {
+      "name": "장면별 입력과 키 해제",
+      "steps": "접속, 대기, 경기, 종료 장면에서 이동과 Z를 누르고 반복 입력, 채팅 시작과 장면 전환을 시험한다.",
+      "expected": "경기 중 유효한 키 변화만 전송하고 장면 전환과 입력 종료 시 눌린 키를 해제한다.",
+      "groups": [
+        "GameClientSceneTest",
+        "GameClientInputTest",
+        "InputManagerTest"
+      ],
+      "kind": "tests",
+      "id": "자동-10",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            4,
+            458,
+            495
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            4,
+            461,
+            498
+          ]
+        }
+      ],
+      "actual": "경기 중 키가 바뀔 때만 입력을 보냈고 키 반복과 다른 장면의 조작은 제한했다. 채팅 시작과 장면 전환 때 누르고 있던 게임 키를 해제했다."
+    },
+    {
+      "name": "입력 비트와 플레이어 독립성",
+      "steps": "이동, 점프, 슬라이딩, 스파이크 조합과 유지·해제 및 잘못된 비트를 전송한다.",
+      "expected": "키 비트가 정확히 전달되고 두 플레이어의 입력과 동작 제한을 독립적으로 적용한다.",
+      "groups": [
+        "PlayerInputTest",
+        "InputSendTest"
+      ],
+      "kind": "tests",
+      "id": "자동-11",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            493,
+            516
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            496,
+            519
+          ]
+        }
+      ],
+      "actual": "좌우·점프·ACTION 비트가 정확히 전달됐다. 키의 최초 눌림과 유지·해제를 구분했고 두 플레이어의 입력과 동작 제한을 독립적으로 적용했다."
+    },
+    {
+      "name": "좌우 이동과 코트 경계",
+      "steps": "양쪽 플레이어를 좌우로 이동시키고 코트·네트 경계 및 동작 제한을 검사한다.",
+      "expected": "기본 이동 속도와 경계 제한이 적용되고 허용되지 않은 동작 중 일반 이동을 막는다.",
+      "groups": [
+        "HorizontalMovementTest"
+      ],
+      "kind": "tests",
+      "id": "자동-12",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            494
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            497
+          ]
+        }
+      ],
+      "actual": "양쪽 플레이어가 정해진 속도로 좌우 이동했고 코트와 네트 경계를 넘지 않았다. 슬라이딩과 승패 동작 중에는 일반 걷기가 제한됐다."
+    },
+    {
+      "name": "점프와 착지",
+      "steps": "점프 상승, 중력, 착지, 키 유지, 공중 이동과 양쪽 플레이어 점프를 시험한다.",
+      "expected": "점프가 상승 후 착지하며 공중 재점프를 막고 다른 플레이어의 점프와 독립적으로 움직인다.",
+      "groups": [
+        "JumpTest"
+      ],
+      "kind": "tests",
+      "id": "자동-13",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            496
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            499
+          ]
+        }
+      ],
+      "actual": "점프가 상승과 중력에 따른 하강을 거쳐 착지했다. 키를 계속 눌러도 공중 재점프하지 않았고 공중 좌우 이동과 양쪽의 독립적인 점프를 유지했다."
+    },
+    {
+      "name": "슬라이딩과 공중 스파이크",
+      "steps": "지상 방향+ACTION과 점프 중 ACTION을 입력하고 이동 거리, 착지와 키 해제를 검사한다.",
+      "expected": "슬라이딩의 시간·거리·높이를 유지하고 스파이크는 키를 놓아도 착지 전까지 유지된다.",
+      "groups": [
+        "SlideTest",
+        "BallPlayerWorldTest"
+      ],
+      "kind": "tests",
+      "id": "자동-14",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            497,
+            578
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            500,
+            581
+          ]
+        }
+      ],
+      "actual": "방향과 ACTION을 함께 누르면 정해진 시간·거리·높이로 슬라이딩했다. 공중 스파이크는 키를 놓아도 유지됐고 착지하면 해제됐다."
+    },
+    {
+      "name": "서브 초기화와 공의 중력",
+      "steps": "좌우 서브 위치에서 공을 초기화하고 단일·누적 틱의 속도와 위치를 갱신한다.",
+      "expected": "지정된 서브 위치에서 낙하하고 중력과 시간 배율을 적용하며 과거 속도를 지운다.",
+      "groups": [
+        "BallGravityTest"
+      ],
+      "kind": "tests",
+      "id": "자동-15",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            573
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            576
+          ]
+        }
+      ],
+      "actual": "좌우 서브 위치에서 공의 과거 속도와 스파이크 상태를 초기화했다. 한 틱과 여러 틱의 공 위치·속도가 중력과 시간 배율을 적용한 예상값과 일치했다."
+    },
+    {
+      "name": "벽과 네트 충돌",
+      "steps": "좌우 벽, 천장, 네트 옆·상단, 고속 관통, 스침과 겹침을 시험한다.",
+      "expected": "접촉 방향과 순서에 맞춰 반사하고 같은 충돌을 중복 적용하지 않으며 고속 관통을 막는다.",
+      "groups": [
+        "BallWallTest",
+        "BallNetTest",
+        "BallWallAndHeadTest"
+      ],
+      "kind": "tests",
+      "id": "자동-16",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            574,
+            575,
+            577
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            577,
+            578,
+            580
+          ]
+        }
+      ],
+      "actual": "벽과 천장, 네트 옆·상단에서 접촉 방향에 맞춰 공이 반사됐다. 빠른 공의 관통과 겹침을 처리했고 이미 멀어지는 공에 반사를 중복 적용하지 않았다."
+    },
+    {
+      "name": "머리 타격과 스파이크",
+      "steps": "양쪽 머리, 이동 중 머리, 빠른 낙하, 경계 스침과 일반·스파이크 타격을 시험한다.",
+      "expected": "실제 접촉만 상대 코트 방향으로 반사하고 타격 종류에 맞는 힘을 적용한다.",
+      "groups": [
+        "BallPlayerHitTest",
+        "BallPlayerWorldTest"
+      ],
+      "kind": "tests",
+      "id": "자동-17",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            576,
+            578
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            579,
+            581
+          ]
+        }
+      ],
+      "actual": "정지·이동 중인 양쪽 머리의 실제 접촉에서 공을 상대 방향으로 반환했다. 일반 타격과 스파이크의 힘을 구분했고 스침·머리 아래 통과는 타격하지 않았다."
+    },
+    {
+      "name": "득점과 5점 스테이지 종료",
+      "steps": "공을 양쪽 바닥에 떨어뜨려 점수를 올리고 초기화와 승패 판정을 시험한다.",
+      "expected": "정확한 쪽이 득점하고 5점에서 스테이지를 끝내며 점수와 상태를 올바르게 초기화한다.",
+      "groups": [
+        "GameWorldScoreTest",
+        "PointPlayerResetTest",
+        "StageResetTest"
+      ],
+      "kind": "tests",
+      "id": "자동-18",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            1,
+            2,
+            580
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            1,
+            2,
+            583
+          ]
+        }
+      ],
+      "actual": "공이 떨어진 쪽의 상대에게 점수를 부여했고, 득점할 때 양쪽 피카츄의 위치·동작과 점프·슬라이딩 상태를 초기화했다. 점수·서브·각성은 유지했고 5점에서 스테이지 종료와 승패를 확정했다."
+    },
+    {
+      "name": "경기 이벤트와 점수 전송",
+      "steps": "점프, 슬라이딩, 스파이크, 타격, 득점 이벤트를 생성하고 두 참가자에게 전송한다.",
+      "expected": "이벤트와 점수가 같은 방에 한 번씩 전달되고 중복 점수와 다른 방 전송이 발생하지 않는다.",
+      "groups": [
+        "GameWorldEventsTest",
+        "RoomEventsBroadcastTest"
+      ],
+      "kind": "tests",
+      "id": "자동-19",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            3,
+            360
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            3,
+            363
+          ]
+        }
+      ],
+      "actual": "점프·슬라이딩·스파이크·타격·득점 이벤트가 발생했고 한 번 조회한 이벤트는 다시 나오지 않았다. 점수와 이벤트는 같은 방의 두 참가자에게만 전달됐다."
+    },
+    {
+      "name": "게임 상태·점수판과 렌더링 타이머",
+      "steps": "TCP로 받은 GAME_STATE와 SCORE를 프레임 타이머에서 그린다. 중복·잘못된 점수, 새 스테이지, 연결 종료와 재접속을 시험한다.",
+      "expected": "최신 상태와 서버 점수를 그리며 중복 점수를 더하지 않는다. 새 스테이지·재접속 시 점수와 과거 상태를 정리하고 연결 종료 시 타이머를 멈춘다.",
+      "groups": [
+        "GameStateSnapshotTest",
+        "GameClientTimerTest",
+        "GameWorldTickTest"
+      ],
+      "kind": "tests",
+      "id": "자동-20",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            451,
+            459,
+            460,
+            461,
+            581
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            454,
+            462,
+            463,
+            464,
+            584
+          ]
+        }
+      ],
+      "actual": "최신 상태를 그리며 이전 위치를 지웠고 SCORE의 두 점수를 중복 합산 없이 반영했다. 잘못된 점수는 무시하고 새 스테이지·재접속 때 점수판을 초기화했다. 연결 종료와 재접속에서는 렌더링 타이머와 과거 상태도 정리했다."
+    },
+    {
+      "name": "코트와 캐릭터 렌더링",
+      "steps": "GDI 버퍼에 코트, 동작별 캐릭터, 회전하는 공, 서브, 스파이크 잔상과 점수를 그린다.",
+      "expected": "예상 영역의 픽셀이 갱신되고 캐릭터 동작과 공 회전·잔상·점수를 렌더링한다.",
+      "groups": [
+        "RendererFrameTest"
+      ],
+      "kind": "tests",
+      "id": "자동-21",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            7
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            7
+          ]
+        }
+      ],
+      "actual": "GDI 버퍼에서 코트, 동작별 캐릭터, 회전 공, 서브, 스파이크 잔상과 점수의 예상 픽셀이 확인됐다. 공 궤적과 승패 동작도 상태에 맞춰 갱신됐다."
+    },
+    {
+      "name": "스테이지 결과와 다음 준비",
+      "steps": "스테이지 종료를 수신하고 Z와 버튼 준비, 반복 요청, 상대 미준비와 이탈을 시험한다.",
+      "expected": "두 명 모두 준비해야 2스테이지를 시작하며 중복 준비를 무시하고 결과와 이름을 유지한다.",
+      "groups": [
+        "GameClientStageScreenTest",
+        "RoomStageOverTest",
+        "RoomNextStageTest",
+        "ClientNextStageTest"
+      ],
+      "kind": "tests",
+      "id": "자동-22",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            145,
+            180,
+            335,
+            357
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            145,
+            180,
+            338,
+            360
+          ]
+        }
+      ],
+      "actual": "스테이지 종료 뒤 이름과 점수를 유지하고 Z 또는 버튼으로 준비 요청을 보냈다. 반복 준비는 무시했고 두 참가자가 모두 준비한 뒤에만 다음 스테이지를 시작했다."
+    },
+    {
+      "name": "2스테이지 각성과 서브",
+      "steps": "1스테이지 패자가 좌우인 경우를 각각 만들고 각성 이동·일반 타격·스파이크를 비교한다.",
+      "expected": "패자만 각성하고 승자 쪽에서 서브한다. 각성 속도와 타격력이 일반 상태보다 증가한다.",
+      "groups": [
+        "AwakenedPlayerPhysicsTest",
+        "StageResetTest",
+        "JoinResultTest"
+      ],
+      "kind": "tests",
+      "id": "자동-23",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            408,
+            409,
+            449,
+            450,
+            579,
+            580
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            411,
+            412,
+            452,
+            453,
+            582,
+            583
+          ]
+        }
+      ],
+      "actual": "1스테이지 패자가 왼쪽인 경우와 오른쪽인 경우 모두 패자만 각성했고 승자 쪽에서 다음 서브를 시작했다. 각성 이동 속도와 일반·스파이크 타격력이 증가했다."
+    },
+    {
+      "name": "2스테이지 배경 반전",
+      "steps": "스테이지 1과 2의 배경과 전경 픽셀을 비교하고 다시 1스테이지로 전환한다.",
+      "expected": "하늘과 산만 반전되고 캐릭터·코트·공은 원래 색을 유지하며 새 경기에서 복원된다.",
+      "groups": [
+        "StageBackgroundRenderTest"
+      ],
+      "kind": "tests",
+      "id": "자동-24",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            8
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            8
+          ]
+        }
+      ],
+      "actual": "2스테이지에서 하늘과 산의 색만 반전됐고 캐릭터·코트·공 등 전경의 색은 유지됐다. 1스테이지로 돌아오면 원래 배경 색으로 복원됐다."
+    },
+    {
+      "name": "구름 이동과 연출 시간",
+      "steps": "서로 다른 경과 시간과 다시 그리기 횟수, 화면 경계, 긴 실행과 결과 장면을 시험한다.",
+      "expected": "구름이 시간에 맞춰 이동·순환하고 프레임 수나 스테이지 전환 때문에 되돌아가지 않는다.",
+      "groups": [
+        "CloudAnimationRenderTest"
+      ],
+      "kind": "tests",
+      "id": "자동-25",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            9
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            9
+          ]
+        }
+      ],
+      "actual": "구름이 로컬 경과 시간에 따라 이동하고 화면 끝에서 순환했다. 같은 시간에는 다시 그린 횟수와 무관하게 위치가 같았으며 스테이지·결과 전환에도 이동이 이어졌다."
+    },
+    {
+      "name": "각성 경고 표시",
+      "steps": "양쪽 플레이어 evil 값과 장면·스테이지를 바꾸고 이동·레이어·경계를 확인한다.",
+      "expected": "2스테이지의 각성 대상 위에만 경고를 표시하고 종료 시 제거하며 화면 밖으로 잘리지 않는다.",
+      "groups": [
+        "AwakeningWarningRenderTest"
+      ],
+      "kind": "tests",
+      "id": "자동-26",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            10
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            10
+          ]
+        }
+      ],
+      "actual": "2스테이지 각성 대상 위에만 경고를 표시하고 대상의 이동을 따라갔다. 각성 해제와 종료 장면에서 경고가 사라졌고 화면 경계와 점수 표시를 침범하지 않았다."
+    },
+    {
+      "name": "최종 WINNER와 LOSER 화면",
+      "steps": "정상·기권 결과와 양쪽 플레이어 번호, 중복·늦은 패킷, 결과 후 연결 종료를 시험한다.",
+      "expected": "내 결과와 이름·점수가 올바르고 결과를 유지한다. 최종 결과 뒤 다음 스테이지로 진행하지 않는다.",
+      "groups": [
+        "FinalResultRenderTest",
+        "GameClientFinalResultTest",
+        "RoomGameOverTest"
+      ],
+      "kind": "tests",
+      "id": "자동-27",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            11,
+            181,
+            342
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            11,
+            181,
+            345
+          ]
+        }
+      ],
+      "actual": "내 플레이어 번호에 맞춰 WINNER·LOSER와 이름·점수를 표시하고 정상 종료와 기권을 구분했다. 늦거나 중복된 패킷과 연결 종료 뒤에도 확정 결과를 유지했다."
+    },
+    {
+      "name": "중도 이탈과 기권승",
+      "steps": "경기와 다음 준비 중 LEAVE 및 강제 연결 종료를 보내고 동시·중복 이탈을 시험한다.",
+      "expected": "남은 참가자에게 기권승을 한 번 알리고 최종 확정 결과를 덮어쓰지 않으며 방을 재사용한다.",
+      "groups": [
+        "RoomQuitTest",
+        "RoomQuitSuppressionTest",
+        "GameClientQuitIntegrationTest"
+      ],
+      "kind": "tests",
+      "id": "자동-28",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            262,
+            328,
+            334
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            265,
+            331,
+            337
+          ]
+        }
+      ],
+      "actual": "경기 중과 다음 준비 중의 정상 이탈·강제 연결 종료에서 남은 참가자에게 기권승을 전달했다. 중복 이탈로 결과를 반복 전송하지 않았고 확정된 최종 결과도 보존했다."
+    },
+    {
+      "name": "한글 채팅과 바이트 제한",
+      "steps": "UTF-8 메시지, 한글, 63바이트 경계와 초과, 빈 메시지와 잘못된 문자를 전송한다.",
+      "expected": "유효한 메시지만 그대로 송수신하고 초과 입력은 자르지 않고 수정할 수 있도록 남긴다.",
+      "groups": [
+        "ChatSendTest",
+        "GameClientChatTest"
+      ],
+      "kind": "tests",
+      "id": "자동-29",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            147,
+            172
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            147,
+            172
+          ]
+        }
+      ],
+      "actual": "완성된 한글을 포함한 UTF-8 메시지가 정상 왕복했다. 63바이트 경계는 허용하고 초과·빈 값·잘못된 문자는 거부했으며 초과 입력을 임의로 잘라 전송하지 않았다."
+    },
+    {
+      "name": "채팅 방 격리와 발신자 검증",
+      "steps": "다른 방과 같은 방에서 채팅하고 발신자 위조, 잘못된 프레임과 이탈자의 송신을 시험한다.",
+      "expected": "같은 방에만 전송하며 실제 세션의 발신자 번호를 사용하고 잘못된 메시지를 거부한다.",
+      "groups": [
+        "RoomChatTest"
+      ],
+      "kind": "tests",
+      "id": "자동-30",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            151
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            151
+          ]
+        }
+      ],
+      "actual": "채팅은 같은 방의 참가자에게만 도착했다. 패킷에 발신자를 위조해도 실제 세션 번호를 사용했고 잘못된 프레임과 이미 이탈한 참가자의 메시지는 전달하지 않았다."
+    },
+    {
+      "name": "채팅 UI와 게임 입력 분리",
+      "steps": "숨김 네이티브 컨트롤에서 Enter, Esc, 전송 버튼과 채팅 중 게임 키를 시험한다.",
+      "expected": "입력·취소·전송과 기록 표시가 동작하고 채팅 입력 중에는 게임 조작 패킷을 보내지 않는다.",
+      "groups": [
+        "GameClientChatTest",
+        "ChatPanelLayoutTest",
+        "ChatPanelScrollTest"
+      ],
+      "kind": "tests",
+      "id": "자동-31",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            12,
+            13,
+            14,
+            172
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            12,
+            13,
+            14,
+            172
+          ]
+        }
+      ],
+      "actual": "숨김 네이티브 컨트롤에서 Enter 입력 시작·전송, Esc 취소와 버튼 전송이 동작했다. 받은 기록을 표시했고 채팅 중 게임 키 전송을 막고 이전 입력도 해제했다."
+    },
+    {
+      "name": "대기 화면 방 번호와 닉네임",
+      "steps": "선행 0 방 번호, 한글·최대 길이·앤드 기호 이름, 매칭 전환과 다른 방 재입장을 시험한다.",
+      "expected": "실제로 입장한 방과 닉네임을 표시하고 최소 크기에서도 글자가 맞으며 재입장 시 새 값으로 바뀐다.",
+      "groups": [
+        "WaitingRoomIdentityTest"
+      ],
+      "kind": "tests",
+      "id": "자동-32",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            146
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            146
+          ]
+        }
+      ],
+      "actual": "대기 화면이 실제 입장한 방 번호와 닉네임을 표시했다. 선행 0을 정리하고 한글·최대 길이·앤드 기호를 유지했으며 다른 방 재입장 때 새 정보로 바뀌었다."
+    },
+    {
+      "name": "소켓과 수신 스레드 종료",
+      "steps": "LEAVE, EOF, 동시 종료, 부분 수신 중 취소와 8회 재접속 뒤 핸들 수를 검사한다.",
+      "expected": "마지막 LEAVE 후 종료하며 수신이 멈추고 반복 연결·종료로 소켓과 스레드 핸들이 누적되지 않는다.",
+      "groups": [
+        "ClientControlPacketTest",
+        "SessionDisconnectTest",
+        "ClientReceiveTest"
+      ],
+      "kind": "tests",
+      "id": "자동-33",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            128,
+            205,
+            582
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            128,
+            205,
+            585
+          ]
+        }
+      ],
+      "actual": "마지막 LEAVE를 보낸 뒤 정상 종료했고 부분 수신 중에도 종료 요청으로 수신을 취소했다. 동시 종료와 8회 재접속 뒤 소켓·스레드 핸들이 누적되지 않았다."
+    },
+    {
+      "name": "GDI 자원 소유와 반복 해제",
+      "steps": "Renderer의 반복 초기화·부분 실패·창 파괴와 접속 폼 3회 생성·해제를 시험한다.",
+      "expected": "Renderer의 GDI 수가 기준으로 복귀하고 접속 폼의 두 비트맵과 폰트 핸들을 모두 해제·초기화한다.",
+      "groups": [
+        "RendererInitializationTest",
+        "ChatPanelLayoutTest"
+      ],
+      "kind": "tests",
+      "id": "자동-34",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            5,
+            6,
+            12,
+            13
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            5,
+            6,
+            12,
+            13
+          ]
+        }
+      ],
+      "actual": "Renderer를 반복 초기화·종료하고 부분 실패와 창 파괴를 거쳐도 GDI 객체 수가 기준으로 돌아왔다. 접속 폼도 3회 반복 후 두 비트맵과 폰트를 해제하고 핸들을 비웠다."
+    },
+    {
+      "name": "서버 1개와 TCP 클라이언트 2개 완주",
+      "steps": "실제 방 루프에 두 소켓 클라이언트를 연결해 자연 득점, 양쪽 준비와 2스테이지를 진행한다.",
+      "expected": "양쪽에 같은 상태를 보내고 패자 각성·서브·스테이지 승패와 최종 GAME_OVER까지 완료한다.",
+      "groups": [
+        "JoinResultTest",
+        "ClientSessionRoundTripTest"
+      ],
+      "kind": "tests",
+      "id": "자동-35",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "tests-Release.txt",
+          "lines": [
+            408,
+            409,
+            449,
+            450,
+            588
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "tests-Debug.txt",
+          "lines": [
+            411,
+            412,
+            452,
+            453,
+            591
+          ]
+        }
+      ],
+      "actual": "실제 서버 방 루프에서 두 TCP 클라이언트가 같은 상태를 받으며 두 스테이지를 완주했다. 양쪽이 각각 1스테이지 승자인 경우에도 서브·패자 각성과 최종 결과가 일치했다."
+    },
+    {
+      "name": "경기 효과음 API",
+      "steps": "별도 audio-check로 5종 이벤트, 동시·반복 효과음과 방 나가기 후 장치 상태를 검사한다.",
+      "expected": "Windows 오디오 장치가 재생 상태로 바뀌고 클립을 재사용하며 종료 시 장치를 해제한다.",
+      "groups": [
+        "GameClientSoundTest"
+      ],
+      "kind": "audio",
+      "id": "자동-36",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "audio-Release.txt",
+          "lines": [
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "audio-Debug.txt",
+          "lines": [
+            1,
+            2,
+            3
+          ]
+        }
+      ],
+      "actual": "5종 효과음의 오디오 장치가 재생 상태가 됐고 점프와 스파이크를 동시에 재생했다. 득점음은 점수판을 그린 뒤, 마지막 득점음은 해당 결과 화면을 그린 뒤 재생했다. 반복 재생과 장치 해제도 확인했다."
+    },
+    {
+      "name": "스테이지 BGM API",
+      "steps": "별도 audio-check로 경기 시작, 2스테이지 변경, 결과·기권·연결 종료를 시험한다.",
+      "expected": "서로 다른 BGM을 시작하고 결과와 종료 시 멈추며 재생 위치가 실제로 전진한다.",
+      "groups": [
+        "GameClientSoundTest"
+      ],
+      "kind": "audio",
+      "id": "자동-37",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "audio-Release.txt",
+          "lines": [
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "audio-Debug.txt",
+          "lines": [
+            1,
+            2,
+            3
+          ]
+        }
+      ],
+      "actual": "경기 시작 시 BGM 재생 위치가 전진했고 2스테이지에서 다른 트랙으로 바뀌었다. 스테이지 결과·기권·방 나가기와 연결 종료 시 재생 장치를 정리했다."
+    },
+    {
+      "name": "송신 제한시간과 방 스레드 생성 실패",
+      "steps": "실제 TCP 연결의 수신을 멈추고 채팅으로 송신 버퍼를 채운다. 별도 시험에서 방 스레드 생성이 한 번 NULL을 반환하도록 주입한 뒤 같은 방에 재입장한다.",
+      "expected": "송신 제한시간 초과 시 정상 상대에게 기권승을 알린다. 스레드 생성 실패 시 두 연결과 방을 정리하고 정상 재매칭을 허용한다.",
+      "groups": [
+        "TcpSendTimeoutFaultTest",
+        "RoomThreadCreationFailureTest"
+      ],
+      "kind": "faults",
+      "id": "자동-38",
+      "status": "PASS",
+      "evidence": [
+        {
+          "configuration": "Release",
+          "log": "faults-Release.txt",
+          "lines": [
+            1029,
+            1062
+          ]
+        },
+        {
+          "configuration": "Debug",
+          "log": "faults-Debug.txt",
+          "lines": [
+            1031,
+            1064
+          ]
+        }
+      ],
+      "actual": "수신을 멈춘 연결에서 약 3초 뒤 실제 송신 제한시간이 초과됐고 정상 상대에게 기권승을 전달했다. 시험 전용 호출로 방 스레드 생성이 한 번 NULL을 반환하자 두 연결이 종료됐으며, 두 시험 모두 같은 방에 다시 입장해 새 경기를 시작했다."
+    },
+    {
+      "name": "서로 다른 PC에서 온라인 대전",
+      "condition": "같은 LAN의 Windows PC 2대, 서버 PC의 TCP 9000 허용",
+      "steps": "1) 서버를 켜고 각 PC의 Client에서 서버 IPv4와 같은 방 번호로 접속한다. 2) 양쪽에서 이동·점프·타격·채팅 후 두 스테이지를 끝낸다. 3) 재접속한다.",
+      "expected": "방화벽을 포함한 실제 LAN에서 매칭과 경기·채팅이 동기화되고 재접속된다.",
+      "note": "서로 다른 노트북에서 같은 방에 접속해 매칭, 경기 조작, 채팅, 스테이지 전환과 최종 결과를 확인했다. 재접속을 포함한 전체 과정에서 경기 진행을 방해하는 오류가 관찰되지 않았다.",
+      "id": "수동-01",
+      "status": "PASS",
+      "kind": "manual",
+      "groups": [],
+      "evidence": [],
+      "actual": "실제 PC 2대에서 온라인 대전의 전체 진행이 정상 동작했다.",
+      "result": "실제 PC 2대에서 온라인 대전의 전체 진행이 정상 동작했다.",
+      "observation": "서로 다른 노트북에서 같은 방에 접속해 매칭, 경기 조작, 채팅, 스테이지 전환과 최종 결과를 확인했다. 재접속을 포함한 전체 과정에서 경기 진행을 방해하는 오류가 관찰되지 않았다.",
+      "examiner": "김경준",
+      "date": "2026-12-08",
+      "date_display": "2026년 12월 8일(화)",
+      "source": "확인자가 전달한 직접 시험 결과"
+    },
+    {
+      "name": "실제 한글 IME 조합 중 Enter",
+      "condition": "온라인 방, Windows 한국어 IME, 채팅 입력창",
+      "steps": "1) Enter로 입력을 연다. 2) 한글 가를 조합한다. 3) 조합 중 Enter와 조합 완료 후 Enter를 각각 입력한다. 4) Esc와 전송 버튼도 시험한다.",
+      "expected": "조합 중 Enter가 미완성 글자를 성급하게 보내지 않는다. 완성된 메시지는 Enter 또는 버튼으로 한 번 전송되고 Esc는 취소한다.",
+      "note": "채팅창에서 한글을 조합해 입력하고 Enter와 전송 버튼으로 메시지를 보냈다. 완성된 메시지가 한 번만 전송됐으며 글자 누락이나 중복 전송은 관찰되지 않았다. Esc를 이용한 입력 취소도 정상 동작했다.",
+      "id": "수동-02",
+      "status": "PASS",
+      "kind": "manual",
+      "groups": [],
+      "evidence": [],
+      "actual": "한글 조합과 채팅 전송·취소가 정상 동작했다.",
+      "result": "한글 조합과 채팅 전송·취소가 정상 동작했다.",
+      "observation": "채팅창에서 한글을 조합해 입력하고 Enter와 전송 버튼으로 메시지를 보냈다. 완성된 메시지가 한 번만 전송됐으며 글자 누락이나 중복 전송은 관찰되지 않았다. Esc를 이용한 입력 취소도 정상 동작했다.",
+      "examiner": "김경준",
+      "date": "2026-12-08",
+      "date_display": "2026년 12월 8일(화)",
+      "source": "확인자가 전달한 직접 시험 결과"
+    },
+    {
+      "name": "실제 효과음과 BGM 청취",
+      "condition": "스피커 또는 헤드폰 활성화, 음소거 해제",
+      "steps": "1) 1스테이지에서 점프·슬라이딩·타격·득점을 발생시킨다. 2) 2스테이지 BGM을 듣는다. 3) 결과·방 나가기·서버 종료 후 소리가 멈추는지 듣는다.",
+      "expected": "효과음과 스테이지별 BGM을 알아들을 수 있고 심한 끊김·중복·종료 후 잔류 재생이 없다.",
+      "note": "경기 동작과 득점에 따른 효과음을 들을 수 있었고, 스테이지 전환에 맞춰 BGM이 변경됐다. 결과 화면, 방 나가기와 연결 종료 시 배경음이 정상적으로 멈췄으며 플레이를 방해하는 끊김이나 비정상적인 잔류 재생은 관찰되지 않았다.",
+      "id": "수동-03",
+      "status": "PASS",
+      "kind": "manual",
+      "groups": [],
+      "evidence": [],
+      "actual": "효과음과 스테이지별 BGM의 재생·전환·종료가 정상 동작했다.",
+      "result": "효과음과 스테이지별 BGM의 재생·전환·종료가 정상 동작했다.",
+      "observation": "경기 동작과 득점에 따른 효과음을 들을 수 있었고, 스테이지 전환에 맞춰 BGM이 변경됐다. 결과 화면, 방 나가기와 연결 종료 시 배경음이 정상적으로 멈췄으며 플레이를 방해하는 끊김이나 비정상적인 잔류 재생은 관찰되지 않았다.",
+      "examiner": "김경준",
+      "date": "2026-12-08",
+      "date_display": "2026년 12월 8일(화)",
+      "source": "확인자가 전달한 직접 시험 결과"
+    },
+    {
+      "name": "실제 창에서 화면과 조작 확인",
+      "condition": "빌드된 Client 2개와 서버, 일반 및 최소 창 크기",
+      "steps": "1) 로비·대기·채팅·경기·스테이지 결과·최종 결과를 차례로 확인한다. 2) 창을 최소 크기로 줄였다 늘린다. 3) 실제 버튼과 Z로 준비하고 방을 나간다.",
+      "expected": "문구·입력칸·버튼이 잘리지 않고 배경과 캐릭터가 자연스럽게 보이며 실제 포커스와 조작이 맞는다.",
+      "note": "접속 화면부터 대기, 경기, 스테이지 결과와 최종 결과까지 화면 흐름을 확인했다. 창 크기를 변경해도 필요한 문구와 입력칸·버튼을 확인할 수 있었으며, 채팅 입력과 다음 준비·방 나가기 조작에서 화면 잘림이나 포커스로 인한 진행 문제가 관찰되지 않았다.",
+      "id": "수동-04",
+      "status": "PASS",
+      "kind": "manual",
+      "groups": [],
+      "evidence": [],
+      "actual": "화면 전환과 UI 배치, 버튼 및 키보드 조작이 정상 동작했다.",
+      "result": "화면 전환과 UI 배치, 버튼 및 키보드 조작이 정상 동작했다.",
+      "observation": "접속 화면부터 대기, 경기, 스테이지 결과와 최종 결과까지 화면 흐름을 확인했다. 창 크기를 변경해도 필요한 문구와 입력칸·버튼을 확인할 수 있었으며, 채팅 입력과 다음 준비·방 나가기 조작에서 화면 잘림이나 포커스로 인한 진행 문제가 관찰되지 않았다.",
+      "examiner": "김경준",
+      "date": "2026-12-08",
+      "date_display": "2026년 12월 8일(화)",
+      "source": "확인자가 전달한 직접 시험 결과"
+    },
+    {
+      "name": "기존 로컬 2인 대전",
+      "condition": "Client 1개, 로컬 2인 대전 선택",
+      "steps": "1) 서버 없이 로컬 대전을 연다. 2) 1P R/D/G/Z와 2P 방향키/Enter로 점프·이동·공격한다. 3) 득점과 화면 종료를 확인한다.",
+      "expected": "기존 로컬 조작과 경기 진행이 정상이며 온라인 기능 추가의 영향을 받지 않는다.",
+      "note": "로컬 대전에서 1P와 2P의 지정 키로 이동·점프·공격을 수행하고 득점과 경기 종료를 확인했다. 두 플레이어의 조작과 경기 진행에 이상이 없었으며 기존 로컬 모드를 정상적으로 이용할 수 있었다.",
+      "id": "수동-05",
+      "status": "PASS",
+      "kind": "manual",
+      "groups": [],
+      "evidence": [],
+      "actual": "서버 연결 없이 기존 로컬 2인 대전이 정상 동작했다.",
+      "result": "서버 연결 없이 기존 로컬 2인 대전이 정상 동작했다.",
+      "observation": "로컬 대전에서 1P와 2P의 지정 키로 이동·점프·공격을 수행하고 득점과 경기 종료를 확인했다. 두 플레이어의 조작과 경기 진행에 이상이 없었으며 기존 로컬 모드를 정상적으로 이용할 수 있었다.",
+      "examiner": "김경준",
+      "date": "2026-12-08",
+      "date_display": "2026년 12월 8일(화)",
+      "source": "확인자가 전달한 직접 시험 결과"
+    }
+  ]
+}

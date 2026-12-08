@@ -1,0 +1,114 @@
+{
+  "base_commit": "317f57c4fa85f291dc4fb3eb621486a8cc2e6137",
+  "build_root": "C:\\Users\\경준\\AppData\\Local\\Temp/pikachu-submission-share-20261208",
+  "completed_at": "2026-12-08T21:12:28.0649871+09:00",
+  "test_source_sha256": "b77b9bb6ce7464515516d766638ed473c48d17ded86be8605685b8746f9bbc88",
+  "platform": "x64",
+  "branch": "submission",
+  "runs": [
+    {
+      "log": "build-Release-Client.txt",
+      "kind": "build",
+      "project": "Client",
+      "configuration": "Release",
+      "exit_code": 0
+    },
+    {
+      "log": "build-Release-Server.txt",
+      "kind": "build",
+      "project": "Server",
+      "configuration": "Release",
+      "exit_code": 0
+    },
+    {
+      "log": "build-Release-Tests.txt",
+      "kind": "build",
+      "project": "Tests",
+      "configuration": "Release",
+      "exit_code": 0
+    },
+    {
+      "log": "server-Release.txt",
+      "kind": "server",
+      "configuration": "Release",
+      "exit_code": 0
+    },
+    {
+      "log": "tests-Release.txt",
+      "kind": "tests",
+      "configuration": "Release",
+      "exit_code": 0
+    },
+    {
+      "log": "audio-Release.txt",
+      "kind": "audio",
+      "configuration": "Release",
+      "exit_code": 0
+    },
+    {
+      "log": "build-Debug-Client.txt",
+      "kind": "build",
+      "project": "Client",
+      "configuration": "Debug",
+      "exit_code": 0
+    },
+    {
+      "log": "build-Debug-Server.txt",
+      "kind": "build",
+      "project": "Server",
+      "configuration": "Debug",
+      "exit_code": 0
+    },
+    {
+      "log": "build-Debug-Tests.txt",
+      "kind": "build",
+      "project": "Tests",
+      "configuration": "Debug",
+      "exit_code": 0
+    },
+    {
+      "log": "server-Debug.txt",
+      "kind": "server",
+      "configuration": "Debug",
+      "exit_code": 0
+    },
+    {
+      "log": "tests-Debug.txt",
+      "kind": "tests",
+      "configuration": "Debug",
+      "exit_code": 0
+    },
+    {
+      "log": "audio-Debug.txt",
+      "kind": "audio",
+      "configuration": "Debug",
+      "exit_code": 0
+    },
+    {
+      "log": "build-Release-Faults.txt",
+      "kind": "faults_build",
+      "configuration": "Release",
+      "exit_code": 0
+    },
+    {
+      "log": "faults-Release.txt",
+      "kind": "faults",
+      "configuration": "Release",
+      "exit_code": 0
+    },
+    {
+      "log": "build-Debug-Faults.txt",
+      "kind": "faults_build",
+      "configuration": "Debug",
+      "exit_code": 0
+    },
+    {
+      "log": "faults-Debug.txt",
+      "kind": "faults",
+      "configuration": "Debug",
+      "exit_code": 0
+    }
+  ],
+  "fault_source_sha256": "a48f4cfd628332f55ad9b85a4c91adee35052313aa0b5197294170d1a61f819b",
+  "fault_build_root": "C:\\Users\\경준\\AppData\\Local\\Temp/pikachu-submission-share-20261208"
+}

@@ -1,0 +1,594 @@
+PASS: floor scoring, five-point stage results, loser awakening and reset
+PASS: both players reset after every point, preserving scores, serve, awakening and key edges
+PASS: game events for action starts, accepted hits and scores are drained once
+PASS: game client scene transitions and return to connect
+PASS: renderer initialization, shutdown and GDI resource ownership
+PASS: rendered GDI lifecycle, repeated reinitialization, partial failure and destroyed-window cleanup
+PASS: renderer draws the court, player poses, ball rotation, serves, spike trails and scores
+PASS: stage-two sky/mountain inversion, original foreground colors and stage-one restoration
+PASS: cloud sprites, local time, frame independence, wrapping, long uptime and stage/result continuity
+PASS: awakening warning for both players, stage/phase gating, clearing, movement, layering and canvas bounds
+PASS: classic final-result GDI rendering, local score order, winner/loser titles and native button layout
+PASS: hidden native chat controls fit the waiting screen at normal and minimum window sizes
+PASS: connection forms release both owned bitmaps and font over repeated lifecycles
+PASS: multiline chat scrolling and selection use opaque text backgrounds
+[bind()] �� ���� �ּ�(��������/��Ʈ��ũ �ּ�/��Ʈ)�� �ϳ��� ����� �� �ֽ��ϴ�.
+
+
+PASS: server listener, TCP connect, busy port, reconnect and automatic cleanup
+
+[TCP server] client connected: IP=127.0.0.1, port=54706
+
+[TCP server] client connected: IP=127.0.0.1, port=54707
+
+[TCP server] client connected: IP=127.0.0.1, port=54708
+
+[TCP server] client connected: IP=127.0.0.1, port=54709
+
+[TCP server] client connected: IP=127.0.0.1, port=54710
+
+[TCP server] client connected: IP=127.0.0.1, port=54711
+[TCP server] client closed: IP=127.0.0.1, port=54706
+[TCP server] client closed: IP=127.0.0.1, port=54707
+[TCP server] client closed: IP=127.0.0.1, port=54708
+[TCP server] client closed: IP=127.0.0.1, port=54709
+[TCP server] client closed: IP=127.0.0.1, port=54710
+[TCP server] client closed: IP=127.0.0.1, port=54711
+
+[TCP server] client connected: IP=127.0.0.1, port=54713
+
+[TCP server] client connected: IP=127.0.0.1, port=54714
+
+[TCP server] client connected: IP=127.0.0.1, port=54715
+
+[TCP server] client connected: IP=127.0.0.1, port=54716
+
+[TCP server] client connected: IP=127.0.0.1, port=54717
+
+[TCP server] client connected: IP=127.0.0.1, port=54718
+[TCP server] client closed: IP=127.0.0.1, port=54713
+[TCP server] client closed: IP=127.0.0.1, port=54714
+[TCP server] client closed: IP=127.0.0.1, port=54715
+[TCP server] client closed: IP=127.0.0.1, port=54716
+[TCP server] client closed: IP=127.0.0.1, port=54717
+[TCP server] client closed: IP=127.0.0.1, port=54718
+
+[TCP server] client connected: IP=127.0.0.1, port=54720
+
+[TCP server] client connected: IP=127.0.0.1, port=54721
+
+[TCP server] client connected: IP=127.0.0.1, port=54722
+
+[TCP server] client connected: IP=127.0.0.1, port=54723
+
+[TCP server] client connected: IP=127.0.0.1, port=54724
+
+[TCP server] client connected: IP=127.0.0.1, port=54725
+[TCP server] client closed: IP=127.0.0.1, port=54720
+[TCP server] client closed: IP=127.0.0.1, port=54721
+[TCP server] client closed: IP=127.0.0.1, port=54722
+[TCP server] client closed: IP=127.0.0.1, port=54723
+[TCP server] client closed: IP=127.0.0.1, port=54724
+[TCP server] client closed: IP=127.0.0.1, port=54725
+
+[TCP server] client connected: IP=127.0.0.1, port=54727
+
+[TCP server] client connected: IP=127.0.0.1, port=54728
+
+[TCP server] client connected: IP=127.0.0.1, port=54729
+
+[TCP server] client connected: IP=127.0.0.1, port=54730
+
+[TCP server] client connected: IP=127.0.0.1, port=54731
+
+[TCP server] client connected: IP=127.0.0.1, port=54732
+[TCP server] client closed: IP=127.0.0.1, port=54727
+[TCP server] client closed: IP=127.0.0.1, port=54728
+[TCP server] client closed: IP=127.0.0.1, port=54729
+[TCP server] client closed: IP=127.0.0.1, port=54730
+[TCP server] client closed: IP=127.0.0.1, port=54731
+[TCP server] client closed: IP=127.0.0.1, port=54732
+
+[TCP server] client connected: IP=127.0.0.1, port=54734
+
+[TCP server] client connected: IP=127.0.0.1, port=54735
+
+[TCP server] client connected: IP=127.0.0.1, port=54736
+
+[TCP server] client connected: IP=127.0.0.1, port=54737
+
+[TCP server] client connected: IP=127.0.0.1, port=54738
+
+[TCP server] client connected: IP=127.0.0.1, port=54739
+[TCP server] client closed: IP=127.0.0.1, port=54734
+[TCP server] client closed: IP=127.0.0.1, port=54736
+[TCP server] client closed: IP=127.0.0.1, port=54735
+[TCP server] client closed: IP=127.0.0.1, port=54738
+[TCP server] client closed: IP=127.0.0.1, port=54739
+[TCP server] client closed: IP=127.0.0.1, port=54737
+
+[TCP server] client connected: IP=127.0.0.1, port=54741
+
+[TCP server] client connected: IP=127.0.0.1, port=54742
+
+[TCP server] client connected: IP=127.0.0.1, port=54743
+
+[TCP server] client connected: IP=127.0.0.1, port=54744
+
+[TCP server] client connected: IP=127.0.0.1, port=54745
+
+[TCP server] client connected: IP=127.0.0.1, port=54746
+[TCP server] client closed: IP=127.0.0.1, port=54741
+[TCP server] client closed: IP=127.0.0.1, port=54742
+[TCP server] client closed: IP=127.0.0.1, port=54743
+[TCP server] client closed: IP=127.0.0.1, port=54744
+[TCP server] client closed: IP=127.0.0.1, port=54745
+[TCP server] client closed: IP=127.0.0.1, port=54746
+PASS: 36 accepted sessions, cleanup, restart, idle and concurrent shutdown
+PASS: NEXT_STAGE bytes, final LEAVE before EOF, repeated/destructor cleanup, partial receive and reconnect
+[session 4704] recv type=1 size=23
+[join] room=26, name=leaver, result=Waiting
+[session 4704] recv type=4 size=3
+[room 26] Player 1 left
+[rooms] removed room 26, 0 left
+[TCP server] client closed: IP=127.0.0.1, port=54760
+PASS: client Disconnect sends LEAVE to the real session and removes its waiting room
+[session 10400] recv type=3 size=3
+[session 10400] recv type=3 size=3
+[session 26812] recv type=3 size=3
+[session 10400] recv type=4 size=3
+[room 0] Player 1 left
+[TCP server] client closed: IP=127.0.0.1, port=54762
+[session 26812] recv type=4 size=3
+[room 0] Player 2 left
+[TCP server] client closed: IP=127.0.0.1, port=54763
+PASS: NetworkClient NEXT_STAGE reaches both real sessions, advances the room and closes with LEAVE
+PASS: waiting room/name identity over TCP, matching, rejoin, UTF-8 limits, literal ampersands and text fit
+PASS: CHAT framing, UTF-8 63-byte boundaries, rejection and disconnected sending
+[session 5768] ignore invalid CHAT
+[session 5768] ignore invalid CHAT
+[room 1] Player 2 left
+PASS: room-only chat, sender spoof prevention, malformed frames and departed senders
+
+[TCP server] client connected: IP=127.0.0.1, port=54779
+[session 15532] recv type=1 size=23
+[join] room=22, name=경준, result=Waiting
+[session 15532] recv type=5 size=68
+
+[TCP server] client connected: IP=127.0.0.1, port=54785
+[session 30596] recv type=1 size=23
+[join] room=23, name=other, result=Waiting
+
+[TCP server] client connected: IP=127.0.0.1, port=54786
+[session 15712] recv type=1 size=23
+[join] room=22, name=peer, result=Matched
+[room 22] thread started
+[room 22] stage 1 start, serve = 1P
+[session 15532] recv type=5 size=68
+[session 15712] recv type=5 size=68
+[session 15532] recv type=4 size=3
+[room 22] Player 1 left
+[TCP server] client closed: IP=127.0.0.1, port=54779
+PASS: hidden end-to-end waiting/game chat, Korean input, native history, Enter/Esc/button, byte limits and reset
+[room 22] game over, winner = 2P (quit)
+[room 23] Player 1 left
+[TCP server] client closed: IP=127.0.0.1, port=54785
+[rooms] removed room 23, 1 left
+[room 22] Player 2 left
+[TCP server] client closed: IP=127.0.0.1, port=54786
+[rooms] removed room 22, 0 left
+PASS: stage-result overlay, score/name preservation, Z/button readiness, debounce, final stage and peer departure
+PASS: final GAME_OVER TCP handling for both identities, winners, normal/quit, late packets, input, chat and connection loss
+[TCP server] client closed: IP=127.0.0.1, port=54803
+[TCP server] client closed: IP=127.0.0.1, port=54805
+[TCP server] client closed: IP=127.0.0.1, port=54807
+[TCP server] client closed: IP=127.0.0.1, port=54809
+[TCP server] client closed: IP=127.0.0.1, port=54811
+[TCP server] client closed: IP=127.0.0.1, port=54813
+[TCP server] client closed: IP=127.0.0.1, port=54815
+[TCP server] client closed: IP=127.0.0.1, port=54817
+[TCP server] client closed: IP=127.0.0.1, port=54819
+[TCP server] client closed: IP=127.0.0.1, port=54821
+[TCP server] client closed: IP=127.0.0.1, port=54823
+[TCP server] client closed: IP=127.0.0.1, port=54825
+[TCP server] client closed: IP=127.0.0.1, port=54827
+[TCP server] client closed: IP=127.0.0.1, port=54829
+[TCP server] client closed: IP=127.0.0.1, port=54831
+[TCP server] client closed: IP=127.0.0.1, port=54833
+[TCP server] client closed: IP=127.0.0.1, port=54835
+[TCP server] client closed: IP=127.0.0.1, port=54837
+[TCP server] client closed: IP=127.0.0.1, port=54839
+[TCP server] client closed: IP=127.0.0.1, port=54841
+[TCP server] client closed: IP=127.0.0.1, port=54843
+[TCP server] client closed: IP=unknown, port=0
+[TCP server] client closed: IP=127.0.0.1, port=54847
+PASS: disconnect once, from another thread or concurrently, and after peer close
+[room 0] thread started
+[room 0] stage 1 start, serve = 1P
+[session 27524] recv type=4 size=3
+[room 0] Player 1 left
+[TCP server] client closed: IP=127.0.0.1, port=54849
+[room 0] game over, winner = 2P (quit)
+[room 0] Player 2 left
+[TCP server] client closed: IP=127.0.0.1, port=54851
+[room 0] thread started
+[room 0] stage 1 start, serve = 1P
+[recv()] ���� ������ ���� ȣ��Ʈ�� ���� ������ ������ϴ�.
+
+
+[send()] ���� ������ ���� ȣ��Ʈ�� ���� ������ ������ϴ�.
+
+
+[room 0] Player 2 left
+[TCP server] client closed: IP=127.0.0.1, port=54855
+[room 0] game over, winner = 1P (quit)
+[room 0] Player 1 left
+[TCP server] client closed: IP=127.0.0.1, port=54853
+[room 0] thread started
+[room 0] stage 1 start, serve = 1P
+[room 0] score 2P, 0:1
+[room 0] score 1P, 1:1
+[room 0] score 2P, 1:2
+[room 0] score 1P, 2:2
+[room 0] score 2P, 2:3
+[room 0] score 1P, 3:3
+[room 0] score 2P, 3:4
+[room 0] score 1P, 4:4
+[room 0] score 2P, 4:5
+[room 0] stage 1 over, winner = 2P
+[session 4788] recv type=4 size=3
+[room 0] Player 1 left
+[TCP server] client closed: IP=127.0.0.1, port=54857
+[room 0] game over, winner = 2P (quit)
+[room 0] Player 2 left
+[TCP server] client closed: IP=127.0.0.1, port=54859
+[room 0] thread started
+[room 0] stage 1 start, serve = 1P
+[room 0] score 2P, 0:1
+[room 0] score 1P, 1:1
+[room 0] score 2P, 1:2
+[room 0] score 1P, 2:2
+[room 0] score 2P, 2:3
+[room 0] score 1P, 3:3
+[room 0] score 2P, 3:4
+[room 0] score 1P, 4:4
+[room 0] score 2P, 4:5
+[room 0] stage 1 over, winner = 2P
+[recv()] ���� ������ ���� ȣ��Ʈ�� ���� ������ ������ϴ�.
+
+
+[room 0] Player 2 left
+[TCP server] client closed: IP=127.0.0.1, port=54872
+[room 0] game over, winner = 1P (quit)
+[room 0] Player 1 left
+[TCP server] client closed: IP=127.0.0.1, port=54870
+PASS: real room quit wins after LEAVE/reset during play or readiness, exactly once
+
+[TCP server] client connected: IP=127.0.0.1, port=54900
+[session 30288] recv type=1 size=23
+[join] room=42, name=first, result=Waiting
+
+[TCP server] client connected: IP=127.0.0.1, port=54901
+[session 22928] recv type=1 size=23
+[join] room=42, name=second, result=Matched
+[room 42] thread started
+[room 42] stage 1 start, serve = 1P
+[session 30288] recv type=4 size=3
+[room 42] Player 1 left
+[TCP server] client closed: IP=127.0.0.1, port=54900
+[room 42] game over, winner = 2P (quit)
+[session 22928] recv type=4 size=3
+[room 42] Player 2 left
+[rooms] removed room 42, 0 left
+[TCP server] client closed: IP=127.0.0.1, port=54901
+
+[TCP server] client connected: IP=127.0.0.1, port=54902
+[session 17164] recv type=1 size=23
+[join] room=42, name=new player, result=Waiting
+[session 17164] recv type=4 size=3
+[room 42] Player 1 left
+[rooms] removed room 42, 0 left
+[TCP server] client closed: IP=127.0.0.1, port=54902
+
+[TCP server] client connected: IP=127.0.0.1, port=54904
+[session 30288] recv type=1 size=23
+[join] room=42, name=first, result=Waiting
+
+[TCP server] client connected: IP=127.0.0.1, port=54905
+[session 22928] recv type=1 size=23
+[join] room=42, name=second, result=Matched
+[room 42] thread started
+[room 42] stage 1 start, serve = 1P
+[room 42] score 2P, 0:1
+[room 42] score 1P, 1:1
+[room 42] score 2P, 1:2
+[room 42] score 1P, 2:2
+[room 42] score 2P, 2:3
+[room 42] score 1P, 3:3
+[room 42] score 2P, 3:4
+[room 42] score 1P, 4:4
+[room 42] score 2P, 4:5
+[room 42] stage 1 over, winner = 2P
+[session 30288] recv type=3 size=3
+[recv()] ���� ������ ���� ȣ��Ʈ�� ���� ������ ������ϴ�.
+
+
+[room 42] Player 2 left
+[TCP server] client closed: IP=127.0.0.1, port=54905
+[room 42] game over, winner = 1P (quit)
+[session 30288] recv type=4 size=3
+[room 42] Player 1 left
+[rooms] removed room 42, 0 left
+[TCP server] client closed: IP=127.0.0.1, port=54904
+
+[TCP server] client connected: IP=127.0.0.1, port=54915
+[session 30340] recv type=1 size=23
+[join] room=42, name=new player, result=Waiting
+[session 30340] recv type=4 size=3
+[room 42] Player 1 left
+[rooms] removed room 42, 0 left
+[TCP server] client closed: IP=127.0.0.1, port=54915
+PASS: live LEAVE and readiness reset reach the forfeit screen and allow room reuse
+[room 0] Player 1 left
+[room 0] game over, winner = 2P (quit)
+[room 0] Player 2 left
+[room 0] Player 1 left
+[room 0] Player 2 left
+PASS: quit notifications handle repeated/concurrent calls and empty rooms
+PASS: STAGE_OVER packets for either winner in both stages over TCP
+[room 0] game over, winner = 2P (normal)
+[room 0] Player 1 left
+[room 0] Player 2 left
+[room 0] game over, winner = 1P (normal)
+[room 0] Player 2 left
+[room 0] Player 1 left
+PASS: GAME_OVER packets preserve final results and suppress invalid or duplicate outcomes
+[session 7576] recv type=3 size=3
+[session 7576] recv type=3 size=3
+[session 29636] recv type=3 size=3
+[room 0] Player 1 left
+[TCP server] client closed: IP=127.0.0.1, port=54933
+[room 0] Player 2 left
+[TCP server] client closed: IP=127.0.0.1, port=54935
+[session 10212] recv type=3 size=3
+[session 10212] recv type=3 size=3
+[room 0] Player 2 left
+[room 0] Player 1 left
+[TCP server] client closed: IP=127.0.0.1, port=54937
+[room 0] Player 2 left
+[TCP server] client closed: IP=127.0.0.1, port=54939
+PASS: NEXT_STAGE over TCP, duplicate suppression, stage-two start and departure cancellation
+[room 1] score 2P, 0:1
+[room 1] score 1P, 1:1
+PASS: room EVENT/SCORE packets, per-score totals, ordering and no duplicate/other-room delivery
+
+[TCP server] client connected: IP=127.0.0.1, port=54947
+
+[TCP server] client connected: IP=127.0.0.1, port=54948
+
+[TCP server] client connected: IP=127.0.0.1, port=54949
+[session 32080] recv type=1 size=23
+[join] room=12, name=red, result=Waiting
+[session 32076] recv type=1 size=23
+[join] room=12, name=피카츄피카, result=Matched
+[room 12] thread started
+[room 12] stage 1 start, serve = 1P
+[session 32056] recv type=1 size=23
+[join] room=13, name=green, result=Waiting
+[room 12] score 2P, 0:1
+[room 12] score 1P, 1:1
+[room 12] score 2P, 1:2
+[room 12] score 1P, 2:2
+[room 12] score 2P, 2:3
+[room 12] score 1P, 3:3
+[room 12] score 2P, 3:4
+[room 12] score 1P, 4:4
+[room 12] score 2P, 4:5
+[room 12] stage 1 over, winner = 2P
+[session 32080] recv type=3 size=3
+[session 32080] recv type=3 size=3
+[session 32076] recv type=3 size=3
+[room 12] stage 2 start, serve = 2P
+[room 12] score 1P, 1:0
+[room 12] score 2P, 1:1
+[room 12] score 1P, 2:1
+[room 12] score 2P, 2:2
+[room 12] score 1P, 3:2
+[room 12] score 2P, 3:3
+[room 12] score 1P, 4:3
+[room 12] score 2P, 4:4
+[room 12] score 1P, 5:4
+[room 12] stage 2 over, winner = 1P
+[room 12] game over, winner = 1P (normal)
+[room 12] Player 1 left
+[TCP server] client closed: IP=127.0.0.1, port=54947
+[room 12] Player 2 left
+[TCP server] client closed: IP=127.0.0.1, port=54948
+[rooms] removed room 12, 1 left
+[room 13] Player 1 left
+[rooms] removed room 13, 0 left
+[TCP server] client closed: IP=127.0.0.1, port=54949
+PASS: JOIN_RESULT, GAME_START and matching GAME_STATE ticks for two TCP clients
+PASS: stage-one winner P2 serves stage two, only the loser awakens, and both clients reach the final result over TCP
+
+[TCP server] client connected: IP=127.0.0.1, port=54965
+
+[TCP server] client connected: IP=127.0.0.1, port=54966
+
+[TCP server] client connected: IP=127.0.0.1, port=54967
+[session 31480] recv type=1 size=23
+[join] room=12, name=red, result=Waiting
+[session 17580] recv type=1 size=23
+[join] room=12, name=피카츄피카, result=Matched
+[room 12] thread started
+[room 12] stage 1 start, serve = 1P
+[session 18932] recv type=1 size=23
+[join] room=13, name=green, result=Waiting
+[room 12] score 1P, 1:0
+[room 12] score 1P, 2:0
+[room 12] score 1P, 3:0
+[room 12] score 1P, 4:0
+[room 12] score 1P, 5:0
+[room 12] stage 1 over, winner = 1P
+[session 17580] recv type=3 size=3
+[session 17580] recv type=3 size=3
+[session 31480] recv type=3 size=3
+[room 12] stage 2 start, serve = 1P
+[room 12] score 1P, 1:0
+[room 12] score 1P, 2:0
+[room 12] score 1P, 3:0
+[room 12] score 1P, 4:0
+[room 12] score 1P, 5:0
+[room 12] stage 2 over, winner = 1P
+[room 12] game over, winner = 1P (normal)
+[room 12] Player 1 left
+[TCP server] client closed: IP=127.0.0.1, port=54965
+[room 12] Player 2 left
+[TCP server] client closed: IP=127.0.0.1, port=54966
+[rooms] removed room 12, 1 left
+[room 13] Player 1 left
+[rooms] removed room 13, 0 left
+[TCP server] client closed: IP=127.0.0.1, port=54967
+PASS: JOIN_RESULT, GAME_START and matching GAME_STATE ticks for two TCP clients
+PASS: stage-one winner P1 serves stage two, only the loser awakens, and both clients reach the final result over TCP
+PASS: GameWorld snapshot captured and received over TCP
+PASS: all 12 packet headers, sizes and INPUT wire bytes
+PASS: byte-by-byte TCP delivery and clean EOF
+PASS: two packets in one TCP write
+PASS: truncated stream, invalid arguments and socket errors
+PASS: invalid addresses, connection refusal and retry on the same client
+PASS: game client validates the connection form and sends JOIN_ROOM
+PASS: game client routes keys by scene, suppresses repeats and releases held keys
+PASS: frame timer renders latest TCP state, clears old positions, stops and resets on reconnect
+PASS: SCORE updates both rendered totals without double counting, validates and resets between stages/connections
+PASS: client animates win and loss from final stage and game snapshots
+
+[TCP server] client connected: IP=127.0.0.1, port=55027
+[session 672] recv type=1 size=23
+[join] room=17, name=first, result=Waiting
+
+[TCP server] client connected: IP=127.0.0.1, port=55028
+[session 32092] recv type=1 size=23
+[join] room=17, name=second, result=Matched
+[room 17] thread started
+[room 17] stage 1 start, serve = 1P
+
+[TCP server] client connected: IP=127.0.0.1, port=55029
+[session 32408] recv type=1 size=23
+[join] room=17, name=third, result=Full
+[session 32408] recv type=4 size=3
+[TCP server] client closed: IP=127.0.0.1, port=55029
+
+[TCP server] client connected: IP=127.0.0.1, port=55030
+[session 4704] recv type=1 size=23
+[join] room=18, name=third, result=Waiting
+[session 672] recv type=4 size=3
+[room 17] Player 1 left
+[TCP server] client closed: IP=127.0.0.1, port=55027
+PASS: online join, match, game start, full room and retry through real server replies
+[room 17] game over, winner = 2P (quit)
+[room 17] Player 2 left
+[TCP server] client closed: IP=127.0.0.1, port=55028
+[rooms] removed room 17, 1 left
+[room 18] Player 1 left
+[rooms] removed room 18, 0 left
+[TCP server] client closed: IP=127.0.0.1, port=55030
+PASS: move/jump/slide/spike input, press edges, action locks and independent players
+PASS: player movement, court/net bounds, awakened speed and action restrictions
+PASS: client key mapping, repeat suppression, combined keys and movement integration
+PASS: jump ascent/gravity/landing, held-key suppression, air movement and independent players
+PASS: slide timing/distance/height, wall rule, walk resume and action locks
+[session 13284] ignore INPUT without room
+[session 13284] recv type=3 size=3
+[session 13284] ignore NEXT_STAGE without room
+[TCP server] client closed: IP=127.0.0.1, port=55032
+[TCP server] client closed: IP=127.0.0.1, port=55034
+[TCP server] client closed: IP=127.0.0.1, port=55036
+[TCP server] client closed: IP=127.0.0.1, port=55038
+[TCP server] client closed: IP=127.0.0.1, port=55040
+[TCP server] client closed: IP=127.0.0.1, port=55042
+[TCP server] client closed: IP=127.0.0.1, port=55044
+[TCP server] client closed: IP=unknown, port=0
+PASS: session receive loop, TCP framing, malformed/truncated packets, EOF and cancellation
+PASS: JOIN_ROOM wire bytes, UTF-8/length validation and disconnected client handling
+[session 32572] recv type=1 size=23
+[session 32572] ignore INPUT without room
+[session 32572] ignore INPUT without room
+[session 32572] recv type=4 size=3
+[TCP server] client closed: IP=127.0.0.1, port=55050
+PASS: INPUT wire bytes, key validation and client-to-session delivery
+[session 32396] ignore INPUT without room
+[TCP server] client closed: IP=127.0.0.1, port=55052
+PASS: server SendPacket validation, 200 concurrent frames and bidirectional traffic
+PASS: session send, argument checks and concurrent sends arriving as whole frames
+[session 32080] ignore INPUT without room
+[session 32080] recv type=5 size=68
+[session 32080] ignore invalid CHAT
+[session 32080] recv type=3 size=3
+[session 32080] ignore NEXT_STAGE without room
+[session 32080] recv type=1 size=23
+[join] room=3, name=pika, result=Waiting
+[session 32080] recv type=4 size=3
+[room 3] Player 1 left
+[rooms] removed room 3, 0 left
+[TCP server] client closed: IP=127.0.0.1, port=55058
+[session 32036] recv type=6 size=5
+[session 32036] unexpected type=6, disconnect
+[TCP server] client closed: IP=127.0.0.1, port=55060
+PASS: packet type dispatch, ignored room packets, LEAVE and unexpected types
+PASS: room join seats, full room, separate rooms and simultaneous joins
+[rooms] removed room 1, 1 left
+[rooms] removed room 1, 1 left
+[rooms] removed room 2, 0 left
+[rooms] removed room 100, 0 left
+[rooms] removed room 102, 1 left
+[rooms] removed room 104, 2 left
+[rooms] removed room 106, 3 left
+[rooms] removed room 108, 4 left
+[rooms] removed room 110, 5 left
+[rooms] removed room 116, 5 left
+[rooms] removed room 112, 6 left
+[rooms] removed room 118, 7 left
+[rooms] removed room 114, 8 left
+[rooms] removed room 120, 9 left
+[rooms] removed room 122, 11 left
+[rooms] removed room 124, 12 left
+[rooms] removed room 126, 13 left
+[rooms] removed room 128, 14 left
+[rooms] removed room 130, 15 left
+[rooms] removed room 132, 16 left
+[rooms] removed room 134, 17 left
+[rooms] removed room 136, 18 left
+[rooms] removed room 138, 19 left
+[rooms] removed room 140, 20 left
+[rooms] removed room 142, 21 left
+[rooms] removed room 144, 22 left
+[rooms] removed room 148, 22 left
+[rooms] removed room 146, 23 left
+[rooms] removed room 150, 24 left
+[rooms] removed room 152, 26 left
+[rooms] removed room 154, 27 left
+[rooms] removed room 156, 28 left
+[rooms] removed room 158, 29 left
+[rooms] removed room 160, 30 left
+[rooms] removed room 162, 31 left
+PASS: room removal, missing rooms, reuse of a room number and concurrent join/remove
+PASS: ball serve reset, gravity, accumulated motion and slower shared time scale
+PASS: ball wall/ceiling reflection, damping, exact contact and tick integration
+PASS: ball net side/top reflection, swept collision, grazing, overlap recovery and successive ticks
+PASS: player head returns/spikes, awakened force, moving heads, fast paths, misses and collision order
+PASS: GameWorld wall and head collision order on both sides of the court
+PASS: GameWorld serve-to-head hits, jump/spike input, release persistence and landing cleanup
+PASS: stage-two awakening increases speed, normal hit and spike strength for either first-stage loser
+PASS: stage/serve reset, score/event cleanup, loser awakening, restart and invalid arguments
+PASS: GameWorld tick order, ready-to-playing transition, paused phases and stage restart
+PASS: client receive framing/errors, EOF, partial-receive cancellation and reconnect cleanup
+PASS: client ProcessPacket stores GAME_STATE and posts other server packets to the window
+[session 15356] recv type=1 size=23
+[session 15356] ignore INPUT without room
+[session 15356] ignore INPUT without room
+[TCP server] client closed: IP=127.0.0.1, port=55087
+PASS: real client/session bidirectional JOIN/INPUT/START/STATE/SCORE exchange
+[room 0] Player 1 left
+PASS: remaining Client/Server class interfaces link
+ALL FOUNDATION CHECKS PASSED

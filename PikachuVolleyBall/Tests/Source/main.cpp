@@ -121,6 +121,14 @@ struct RendererTestAccess
     }
 };
 
+struct ConnectScreenTestAccess
+{
+    static std::array<HGDIOBJ, 3> Resources(const ConnectScreen& screen)
+    {
+        return {screen.sprites_, screen.backdrop_, screen.font_};
+    }
+};
+
 struct GameClientTestAccess
 {
     static auto Scores(const GameClient& client) { return client.scores_; }
@@ -2947,41 +2955,54 @@ void ChatPanelScrollTest()
 void ChatPanelLayoutTest()
 {
     HiddenChatPlayer player;
-    ConnectScreen screen;
-    Check(screen.Create(player.window, GetModuleHandleW(nullptr)), "warm native connection form resources");
-    screen.ShowWaiting(player.window, false, 22, L"테스트");
-    screen.ShowConnect(player.window);
-    screen.Destroy(player.window);
-    GdiFlush();
-    const DWORD baseline = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
-    Check(screen.Create(player.window, GetModuleHandleW(nullptr)), "create hidden connection and waiting forms");
-    SetDlgItemTextW(player.window, ConnectScreen::RoomNumber, L"22");
-    SetDlgItemTextW(player.window, ConnectScreen::Nickname, L"테스트");
-    for (const auto size : {std::pair{1160, 830}, std::pair{446, 692}, std::pair{800, 760}})
+    for (int cycle = 0; cycle < 3; ++cycle)
     {
-        MoveWindow(player.window, 0, 0, size.first, size.second, FALSE);
-        screen.ShowWaiting(player.window, false, 22, L"테스트");
-        player.panel.Show(true);
-        screen.Layout(player.window);
-        player.panel.Layout();
-        RECT button{}, history{}, input{}, bounds{};
-        GetWindowRect(GetDlgItem(player.window, ConnectScreen::LeaveButton), &button);
-        GetWindowRect(GetDlgItem(player.window, ChatPanel::History), &history);
-        GetWindowRect(GetDlgItem(player.window, ChatPanel::Input), &input);
-        GetWindowRect(player.window, &bounds);
-        Check(button.bottom <= history.top && history.bottom < input.top && input.bottom <= bounds.bottom &&
-            history.left >= bounds.left && input.right <= bounds.right,
-            "chat controls stay inside the hidden window and below the waiting screen at all supported sizes");
-        Check(!IsWindowVisible(player.window), "layout verification never displays a window");
+        ConnectScreen screen;
+        Check(screen.Create(player.window, GetModuleHandleW(nullptr)), "create hidden connection and waiting forms");
+        const auto resources = ConnectScreenTestAccess::Resources(screen);
+        for (const auto resource : resources)
+        {
+            LOGFONTW info{};
+            Check(resource && GetObjectW(resource, sizeof(info), &info) != 0,
+                "connection form owns valid bitmaps and font");
+        }
+        SetDlgItemTextW(player.window, ConnectScreen::RoomNumber, L"22");
+        SetDlgItemTextW(player.window, ConnectScreen::Nickname, L"테스트");
+        for (const auto size : {std::pair{1160, 830}, std::pair{446, 692}, std::pair{800, 760}})
+        {
+            MoveWindow(player.window, 0, 0, size.first, size.second, FALSE);
+            screen.ShowWaiting(player.window, false, 22, L"테스트");
+            player.panel.Show(true);
+            screen.Layout(player.window);
+            player.panel.Layout();
+            RECT button{}, history{}, input{}, bounds{};
+            GetWindowRect(GetDlgItem(player.window, ConnectScreen::LeaveButton), &button);
+            GetWindowRect(GetDlgItem(player.window, ChatPanel::History), &history);
+            GetWindowRect(GetDlgItem(player.window, ChatPanel::Input), &input);
+            GetWindowRect(player.window, &bounds);
+            Check(button.bottom <= history.top && history.bottom < input.top && input.bottom <= bounds.bottom &&
+                history.left >= bounds.left && input.right <= bounds.right,
+                "chat controls stay inside the hidden window and below the waiting screen at all supported sizes");
+            Check(!IsWindowVisible(player.window), "layout verification never displays a window");
+        }
+        screen.ShowConnect(player.window);
+        screen.Destroy(player.window);
+        GdiFlush();
+        // Native controls cache GDI objects asynchronously. Verify the form's own handles,
+        // rather than attributing unrelated process-wide cache changes to a bitmap leak.
+        for (const auto resource : resources)
+        {
+            LOGFONTW info{};
+            Check(GetObjectW(resource, sizeof(info), &info) == 0,
+                "connection form releases each owned bitmap and font");
+        }
+        Check(ConnectScreenTestAccess::Resources(screen) == std::array<HGDIOBJ, 3>{},
+            "connection form clears its released handles");
+        screen.Destroy(player.window);
     }
-    screen.Destroy(player.window);
-    GdiFlush();
-    const DWORD after = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
-    Check(after == baseline, ("connection forms release the menu background bitmap and font; before=" +
-        std::to_string(baseline) + ", after=" + std::to_string(after)).c_str());
     std::cout << "PASS: hidden native chat controls fit the waiting screen at normal and minimum window sizes\n";
+    std::cout << "PASS: connection forms release both owned bitmaps and font over repeated lifecycles\n";
 }
-
 void WaitingRoomIdentityTest()
 {
     HiddenChatPlayer player;

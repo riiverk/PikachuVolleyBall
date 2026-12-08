@@ -1,0 +1,16 @@
+{
+  "change": "김경준이 전달한 수동-01~05 정상 작동 결과 반영",
+  "manual_examiner": "김경준",
+  "manual_date": "2026-12-08",
+  "automatic_basis_retained": "317f57c4fa85f291dc4fb3eb621486a8cc2e6137",
+  "counts": {
+    "PASS": 43
+  },
+  "files": {
+    "manual-results.json": "f86b333edc293ed17d9b984c6f62ea02e65830d3f1cdb3198380fd0b9118eb16",
+    "case-results.json": "83075c600863a34cf5a74ab844ac47b09695559b973bf11ff4765141e293f047",
+    "3팀_Test Case 및 평가서.docx": "b7d04433b5b5cb42883bffa8ac248edda11cbff2b3e217c22c2fb973e7d4e993",
+    "3팀_Test Case 및 평가서.pdf": "271f81a0b087bc4b967eb43ee7d01cd0aa6c6fa73fcf2aa19e541ff804df4e17"
+  },
+  "editorial_update": "마지막 재현·근거 자료 페이지, 수동 안내 문장과 배점·등급 문구 삭제"
+}

@@ -1,0 +1,11 @@
+
+C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Microsoft\VC\v180\Microsoft.CppBuild.targets(560,5): warning MSB8029: 중간 디렉터리 또는 출력 디렉터리는 임시 디렉터리 아래에 있을 수 없습니다. 임시 디렉터리 아래에 있으면 증분 빌드 시 문제가 발생할 수 있습니다. [C:\GitGit\PikachuVolleyBall\Submission\01_Test_Case\tools\faults\Faults.vcxproj]
+  FaultTests.cpp
+  Common.cpp
+  Server.cpp
+  RoomManager.cpp
+  GameWorld.cpp
+  코드를 생성하고 있습니다...
+  ClientSession.cpp
+  Room.cpp
+  Faults.vcxproj -> C:\Users\경준\AppData\Local\Temp\pikachu-submission-share-20261208\bin\Debug\Faults\Faults.exe

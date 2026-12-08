@@ -1,0 +1,60 @@
+
+C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Microsoft\VC\v180\Microsoft.CppBuild.targets(560,5): warning MSB8029: 중간 디렉터리 또는 출력 디렉터리는 임시 디렉터리 아래에 있을 수 없습니다. 임시 디렉터리 아래에 있으면 증분 빌드 시 문제가 발생할 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+  BallPhysics.cpp
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\BallPhysics.cpp(89,17): warning C4244: '=': 'int'에서 'float'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\BallPhysics.cpp(112,16): warning C4244: '초기화 중': 'int'에서 'float'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\BallPhysics.cpp(119,17): warning C4244: '=': 'int'에서 'float'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\BallPhysics.cpp(142,16): warning C4244: '초기화 중': 'int'에서 'float'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\BallPhysics.cpp(227,16): warning C4244: '초기화 중': 'int'에서 'float'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\BallPhysics.cpp(228,17): warning C4244: '=': 'int'에서 'float'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\BallPhysics.cpp(258,19): warning C4244: '=': 'int'에서 'float'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\BallPhysics.cpp(289,17): warning C4244: '=': 'int'에서 'float'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\BallPhysics.cpp(290,16): warning C4244: '초기화 중': 'int'에서 'float'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\BallPhysics.cpp(314,17): warning C4244: '초기화 중': 'int'에서 'float'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\BallPhysics.cpp(321,19): warning C4244: '=': 'int'에서 'float'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\BallPhysics.cpp(344,18): warning C4244: '초기화 중': 'int'에서 'float'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+  ConnectScreen.cpp
+  ChatPanel.cpp
+  StageOverScreen.cpp
+  FinalResultScreen.cpp
+  GameClient.cpp
+  GameInitialization.cpp
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\GameInitialization.cpp(25,30): warning C4244: '=': 'const int'에서 'float'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\GameInitialization.cpp(41,21): warning C4244: '=': 'std::random_device::result_type'에서 'float'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\GameInitialization.cpp(42,21): warning C4244: '=': 'std::random_device::result_type'에서 'float'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\GameInitialization.cpp(43,26): warning C4244: '=': 'std::random_device::result_type'에서 'float'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+  GameInput.cpp
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\GameInput.cpp(39,33): warning C4244: '=': 'const int'에서 'float'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\GameInput.cpp(148,33): warning C4244: '=': 'const int'에서 'float'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\GameInput.cpp(152,33): warning C4244: '=': 'const int'에서 'float'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\GameInput.cpp(183,33): warning C4244: '=': 'const int'에서 'float'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\GameInput.cpp(187,33): warning C4244: '=': 'const int'에서 'float'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+  GameRenderer.cpp
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\GameRenderer.cpp(166,44): warning C4244: '인수': 'float'에서 'int'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\GameRenderer.cpp(166,32): warning C4244: '인수': 'float'에서 'int'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\GameRenderer.cpp(227,55): warning C4244: '인수': 'float'에서 'int'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\GameRenderer.cpp(227,38): warning C4244: '인수': 'float'에서 'int'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\GameRenderer.cpp(228,55): warning C4244: '인수': 'float'에서 'int'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\GameRenderer.cpp(228,38): warning C4244: '인수': 'float'에서 'int'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\GameRenderer.cpp(230,36): warning C4244: '인수': 'float'에서 'int'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\GameRenderer.cpp(230,28): warning C4244: '인수': 'float'에서 'int'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+  GameState.cpp
+  GameUpdate.cpp
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\GameUpdate.cpp(11,32): warning C4244: '=': 'const int'에서 'float'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\GameUpdate.cpp(15,32): warning C4244: '=': 'const int'에서 'float'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\GameUpdate.cpp(100,40): warning C4244: '인수': 'float'에서 'int'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\GameUpdate.cpp(100,29): warning C4244: '인수': 'float'에서 'int'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\GameUpdate.cpp(109,40): warning C4244: '인수': 'float'에서 'int'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Source\GameUpdate.cpp(109,29): warning C4244: '인수': 'float'에서 'int'(으)로 변환하면서 데이터가 손실될 수 있습니다. [C:\GitGit\PikachuVolleyBall\PikachuVolleyBall\Client\Client.vcxproj]
+  InputManager.cpp
+  main.cpp
+  NetworkClient.cpp
+  PlayerAnimation.cpp
+  PlayerMovement.cpp
+  Renderer.cpp
+  Common.cpp
+  코드를 생성하고 있습니다.
+  Previous IPDB not found, fall back to full compilation.
+  All 1580 functions were compiled because no usable IPDB/IOBJ from previous compilation was found.
+  코드를 생성했습니다.
+  Client.vcxproj -> C:\Users\경준\AppData\Local\Temp\pikachu-submission-share-20261208\bin\Release\Client\Client.exe

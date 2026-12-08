@@ -1,0 +1,1 @@
+FAIL: Windows opens the stage BGM output

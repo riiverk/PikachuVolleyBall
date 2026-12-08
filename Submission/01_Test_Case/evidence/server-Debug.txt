@@ -1,0 +1,5 @@
+Listening on port 54696.
+
+[TCP server] client connected: IP=127.0.0.1, port=54697
+[TCP server] client closed: IP=127.0.0.1, port=54697
+PASS: server initialization, TCP accept, session worker creation and shutdown.
