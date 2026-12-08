@@ -12,7 +12,7 @@
 
 enum class Scene { Connect, Waiting, Playing, StageOver, Result };
 enum class JoinRequestResult { Sent, InvalidAddress, InvalidRoom, InvalidNickname, ConnectionFailed, SendFailed };
-enum class NetEventResult { Ignored, Waiting, Matched, RoomFull, JoinRejected, GameStarted, ScoreUpdated, ChatReceived, StageEnded, GameEnded, EffectPlayed };
+enum class NetEventResult { Ignored, Waiting, Matched, RoomFull, JoinRejected, GameStarted, ScoreUpdated, ChatReceived, StageEnded, GameEnded, EffectPlayed, EffectQueued };
 enum class ChatSendResult { Sent, Empty, TooLong, InvalidText, NotInRoom, SendFailed };
 
 class GameClient
@@ -50,6 +50,8 @@ private:
     void StopBgm();
     bool PlayEffect(EventKind kind);
     void CloseEffects();
+    enum class ScoreSound { None, AwaitScore, AfterScore, AfterResult };
+    ScoreSound scoreSound_ = ScoreSound::None;
 
     Scene scene_ = Scene::Connect;
     NetworkClient network_;

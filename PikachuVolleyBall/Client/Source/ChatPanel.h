@@ -15,6 +15,7 @@ public:
     void Reset(GameClient& client);
     void Cancel(GameClient& client);
     void Refresh(const GameClient& client) const;
+    HBRUSH PaintControl(HDC dc, HWND control) const;
     bool HandleMessage(const MSG& message, GameClient& client);
     bool HandleCommand(WPARAM command, GameClient& client);
 private:

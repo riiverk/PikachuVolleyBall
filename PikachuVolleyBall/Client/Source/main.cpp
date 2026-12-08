@@ -86,6 +86,7 @@ bool HandleNetEvent(HWND window, const NetEvent& event)
 		break;
 	case NetEventResult::ScoreUpdated:
 		InvalidateRect(window, nullptr, FALSE);
+		UpdateWindow(window);
 		break;
 	case NetEventResult::StageEnded:
 		ShowConnectFields(window, false);
@@ -94,6 +95,7 @@ bool HandleNetEvent(HWND window, const NetEvent& event)
 		chatPanel.Show(true);
 		SetFocus(window);
 		InvalidateRect(window, nullptr, FALSE);
+		UpdateWindow(window);
 		break;
 	case NetEventResult::GameStarted:
 		if (!gameClient.StartRendering(window))
@@ -119,6 +121,7 @@ bool HandleNetEvent(HWND window, const NetEvent& event)
 		chatPanel.Show(true);
 		SetFocus(window);
 		InvalidateRect(window, nullptr, FALSE);
+		UpdateWindow(window);
 		break;
 	case NetEventResult::RoomFull:
 	case NetEventResult::JoinRejected:
@@ -131,6 +134,7 @@ bool HandleNetEvent(HWND window, const NetEvent& event)
 		return false;
 	case NetEventResult::Ignored:
 	case NetEventResult::EffectPlayed:
+	case NetEventResult::EffectQueued:
 		break;
 	}
 	return true;
@@ -361,12 +365,10 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT iMsg, WPARAM wParam, LPARAM lParam)
 			}
 			else connectScreen.Paint(hWnd);
 			return 0;
+		case WM_CTLCOLOREDIT:
 		case WM_CTLCOLORSTATIC:
-			if (GetDlgCtrlID(reinterpret_cast<HWND>(lParam)) == ChatPanel::Hint)
-			{
-				SetBkMode(reinterpret_cast<HDC>(wParam), TRANSPARENT);
-				return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_BTNFACE));
-			}
+			if (const HBRUSH brush = chatPanel.PaintControl(reinterpret_cast<HDC>(wParam), reinterpret_cast<HWND>(lParam)))
+				return reinterpret_cast<LRESULT>(brush);
 			return reinterpret_cast<LRESULT>(connectScreen.PaintLabel(reinterpret_cast<HDC>(wParam)));
 		case WM_DRAWITEM:
 			if (wParam == FinalResultScreen::LeaveButton)

@@ -36,13 +36,28 @@ void GameWorld::Reset(int stage, int serveSide)
     events_.clear();
     players_ = {};
     scores_.fill(0);
+    ResetPlayers();
     for (int i = 0; i < GameConst::PlayerCount; ++i)
     {
-        state_.p[i].x = GameConst::PlayerStartX[i];
-        state_.p[i].y = GameConst::PlayerGroundY;
         state_.p[i].evil = awakened[i];
     }
     ResetBall(serveSide);
+}
+
+void GameWorld::ResetPlayers()
+{
+    for (int i = 0; i < GameConst::PlayerCount; ++i)
+    {
+        const auto evil = state_.p[i].evil;
+        const auto held = players_[i].input.held;
+        state_.p[i] = PlayerState{};
+        state_.p[i].x = GameConst::PlayerStartX[i];
+        state_.p[i].y = GameConst::PlayerGroundY;
+        state_.p[i].evil = evil;
+        players_[i] = {};
+        // Do not turn a key held across the point into a new jump/slide press.
+        players_[i].input.held = held;
+    }
 }
 
 void GameWorld::Update(const std::uint8_t inputs[GameConst::PlayerCount])
@@ -187,6 +202,7 @@ void GameWorld::CheckScore()
     ++event.score[scorer];
     events_.push_back(event);
     ++scores_[scorer];
+    ResetPlayers();
 
     if (scores_[scorer] < GameConst::WinningScore)
     {

@@ -122,6 +122,8 @@ void GameClient::ChangeScene(Scene scene)
 {
     if (scene_ == scene) return;
 
+    if (scene != Scene::StageOver && scene != Scene::Result) scoreSound_ = ScoreSound::None;
+
     if (scene != Scene::Playing) StopBgm();
     readyKeyDown_ = scene == Scene::StageOver && (input_.GetKeys() & ACTION) != 0;
     if (scene != Scene::Playing && scene != Scene::StageOver)
@@ -307,6 +309,13 @@ NetEventResult GameClient::OnNetEvent(WPARAM type, LPARAM pkt)
         if (scene_ != Scene::Playing || !network_.IsConnected()) break;
         EventPacket event;
         std::memcpy(&event, data, sizeof(event));
+        if (event.who < GameConst::PlayerCount && event.kind == EventKind::Score)
+        {
+            // EVENT precedes SCORE and the end-of-stage notification on TCP.
+            // Wait for the matching scoreboard/result frame before starting its sound.
+            scoreSound_ = ScoreSound::AwaitScore;
+            return NetEventResult::EffectQueued;
+        }
         if (event.who < GameConst::PlayerCount && PlayEffect(event.kind))
             return NetEventResult::EffectPlayed;
         break;
@@ -321,6 +330,12 @@ NetEventResult GameClient::OnNetEvent(WPARAM type, LPARAM pkt)
             score.score[0] > GameConst::WinningScore || score.score[1] > GameConst::WinningScore)
             break;
         // The server sends both totals. Copy them rather than counting received notifications.
+        if (scoreSound_ == ScoreSound::AwaitScore)
+        {
+            const bool changed = score.score[0] != scores_[0] || score.score[1] != scores_[1];
+            scoreSound_ = !changed ? ScoreSound::None :
+                score.score[score.scorer] == GameConst::WinningScore ? ScoreSound::AfterResult : ScoreSound::AfterScore;
+        }
         std::copy_n(score.score, scores_.size(), scores_.begin());
         return NetEventResult::ScoreUpdated;
     }
@@ -483,5 +498,12 @@ bool GameClient::OnTimer()
     renderedPhase_ = state.phase;
     renderer_.Render(state, scores_, GameConst::ChatPanelHeight, scene_ == Scene::StageOver ? &stageResult_ : nullptr,
         scene_ == Scene::Result ? &finalResult_ : nullptr, stage_, GetTickCount64() - sceneryStartedAt_);
+    const bool resultShown = stage_ == GameConst::StageCount ? scene_ == Scene::Result : scene_ == Scene::StageOver;
+    if (scoreSound_ == ScoreSound::AfterScore || (scoreSound_ == ScoreSound::AfterResult && resultShown))
+    {
+        GdiFlush();
+        scoreSound_ = ScoreSound::None;
+        PlayEffect(EventKind::Score);
+    }
     return true;
 }

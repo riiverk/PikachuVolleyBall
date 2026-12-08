@@ -32,6 +32,12 @@ struct GameWorldTestAccess
     static void SetPlayer(GameWorld& world, int index, const PlayerState& player) { world.state_.p[index] = player; }
     static int Score(const GameWorld& world, int index) { return world.scores_[index]; }
     static const std::vector<GameEvent>& Events(const GameWorld& world) { return world.events_; }
+    static bool MotionIsReset(const GameWorld& world)
+    {
+        for (const auto& player : world.players_)
+            if (player.velocityY || player.walkTicks || player.slideCount || player.slideDirection) return false;
+        return true;
+    }
 
     static void FinishFirstStage(GameWorld& world, int loser)
     {
@@ -121,6 +127,7 @@ struct GameClientTestAccess
     static auto EffectDevices(const GameClient& client) { return client.effectDevices_; }
     static HWAVEOUT BgmOutput(const GameClient& client) { return client.bgmOutput_; }
     static DWORD BgmLength(const GameClient& client) { return client.bgmBuffer_.dwBufferLength; }
+    static bool ScoreSoundPending(const GameClient& client) { return client.scoreSound_ != GameClient::ScoreSound::None; }
 
     static COLORREF Pixel(const GameClient& client, int x, int y)
     {
@@ -600,6 +607,7 @@ void HorizontalMovementTest()
     Check(state.p[0].frame == 0 && state.p[1].frame == 0, "walking starts from the first frame");
     for (int tick = 2; tick <= 101; ++tick)
     {
+        world.ResetBall(0); // Isolate walking bounds from the new point-reset rule.
         world.Update(keys);
         world.FillState(state);
         if (tick == 5 || tick == 17 || tick == 29 || tick == 33)
@@ -613,7 +621,7 @@ void HorizontalMovementTest()
     Check(state.p[0].x == GameConst::PlayerMaxX[0] && state.p[1].x == GameConst::PlayerMinX[1], "players cannot cross the net");
     Check(state.p[0].frame == 0 && state.p[1].frame == 0, "walking animation stops when blocked by the court edge");
     keys[0] = LEFT; keys[1] = RIGHT;
-    for (int tick = 0; tick < 100; ++tick) world.Update(keys);
+    for (int tick = 0; tick < 100; ++tick) { world.ResetBall(0); world.Update(keys); }
     world.FillState(state);
     Check(state.p[0].x == GameConst::PlayerMinX[0] && state.p[1].x == GameConst::PlayerMaxX[1], "outer court bounds");
     keys[0] = 0; keys[1] = LEFT | RIGHT;
@@ -1205,6 +1213,7 @@ void JumpTest()
     bool landed = false;
     for (int tick = 1; tick <= 70; ++tick)
     {
+        world.ResetBall(0); // This checks jump duration, not a rally ending mid-jump.
         world.Update(keys);
         world.FillState(state);
         minimumY = std::min(minimumY, static_cast<int>(state.p[0].y));
@@ -1217,7 +1226,7 @@ void JumpTest()
     Check(landed && minimumY == 235 && state.p[0].action == Action::Move, "gravity, jump apex and walking landing");
     Check(std::ranges::all_of(jumpFrames, [](bool shown) { return shown; }) && state.p[0].frame == 0,
         "the full jump uses all poses and returns to the first walking frame");
-    for (int tick = 0; tick < 5; ++tick) world.Update(keys);
+    for (int tick = 0; tick < 5; ++tick) { world.ResetBall(0); world.Update(keys); }
     world.FillState(state);
     Check(state.p[0].y == 560, "holding up across landing must not trigger another jump");
     keys[0] = 0; world.Update(keys);
@@ -1522,6 +1531,7 @@ void SlideTest()
     int ticks = 1, minimumY = state.p[0].y;
     while (state.p[0].action == Action::Slide && ticks < 60)
     {
+        world.ResetBall(0); // A floor score is covered separately by PointPlayerResetTest.
         world.Update(keys);
         world.FillState(state);
         minimumY = std::min(minimumY, static_cast<int>(state.p[0].y));
@@ -1543,7 +1553,7 @@ void SlideTest()
 
     GameWorld wall;
     keys[0] = LEFT | ACTION; keys[1] = RIGHT | ACTION;
-    for (int tick = 0; tick < 41; ++tick) wall.Update(keys);
+    for (int tick = 0; tick < 41; ++tick) { wall.ResetBall(0); wall.Update(keys); }
     wall.FillState(state);
     Check(state.p[0].x == -12 && state.p[1].x == 992, "wall check happens before each step, as in the original");
 
@@ -1551,7 +1561,7 @@ void SlideTest()
     keys[0] = RIGHT | ACTION; keys[1] = 0;
     locked.Update(keys);
     keys[0] = RIGHT | ACTION | UP;
-    for (int tick = 0; tick < 40; ++tick) locked.Update(keys);
+    for (int tick = 0; tick < 40; ++tick) { locked.ResetBall(0); locked.Update(keys); }
     locked.FillState(state);
     Check(state.p[0].y == 560 && state.p[0].action == Action::Idle, "jump pressed during a slide is ignored");
     keys[0] = 0; locked.Update(keys);
@@ -1662,9 +1672,9 @@ void BallGravityTest()
           "initial ball serve state");
     std::uint8_t keys[2]{};
     world.Update(keys); world.FillState(state);
-    Check(state.ball.vy == 416 && close(state.ball.y, 15.3088f) && state.ball.x == 120, "one tick applies gravity before movement");
+    Check(state.ball.vy == 416 && close(state.ball.y, 10.6496f) && state.ball.x == 120, "one tick applies gravity before movement at the slower ball pace");
     world.Update(keys); world.FillState(state);
-    Check(state.ball.vy == 432 && close(state.ball.y, 31.2064f), "gravity accumulates over ticks");
+    Check(state.ball.vy == 432 && close(state.ball.y, 21.7088f), "gravity accumulates over ticks");
     world.ResetBall(1); world.FillState(state);
     Check(state.ball.x == 980 && state.ball.y == 0 && state.ball.vy == 400, "reset for right-side serve");
     world.ResetBall(0); world.FillState(state);
@@ -1676,12 +1686,12 @@ void BallGravityTest()
     BallState ball;
     ball.x = 10; ball.y = 100; ball.vx = 100; ball.vy = -100; ball.spike = 1;
     MoveBallWithGravity(ball);
-    Check(close(ball.x, 13.68f) && close(ball.y, 96.9088f) && ball.vy == -84, "horizontal velocity and upward gravity");
+    Check(close(ball.x, 12.56f) && close(ball.y, 97.8496f) && ball.vy == -84, "horizontal velocity and upward gravity");
     for (int tick = 0; tick < 6; ++tick) MoveBallWithGravity(ball);
     Check(ball.vy == 12, "gravity changes ascent to descent");
     ResetBallForServe(ball, 1);
     Check(ball.x == 980 && ball.y == 0 && ball.vx == 0 && ball.vy == 400 && ball.spike == 0, "serve reset clears old velocity and spike");
-    std::cout << "PASS: ball serve reset, gravity, accumulated motion and original time scale\n";
+    std::cout << "PASS: ball serve reset, gravity, accumulated motion and slower shared time scale\n";
 }
 
 void BallWallTest()
@@ -2145,13 +2155,13 @@ void GameWorldTickTest()
     Check(after.phase == Phase::Playing && after.tick == 1 &&
         after.p[0].x == 40 && after.p[0].y == 535 && after.p[0].action == Action::Jump &&
         after.p[1].x == 936 && after.p[1].y == 557 && after.p[1].action == Action::Slide &&
-        after.ball.x == 980 && after.ball.vy == 416 && std::fabs(after.ball.y - 15.3088f) < 0.001f,
+        after.ball.x == 980 && after.ball.vy == 416 && std::fabs(after.ball.y - 10.6496f) < 0.001f,
         "the first playing tick advances both players and the served ball once");
     world.Update(keys);
     world.FillState(after);
     Check(after.phase == Phase::Playing && after.tick == 2 &&
         after.p[0].x == 50 && after.p[0].y == 511 && after.p[1].x == 922 && after.p[1].y == 554 &&
-        after.ball.vy == 432 && std::fabs(after.ball.y - 31.2064f) < 0.001f,
+        after.ball.vy == 432 && std::fabs(after.ball.y - 21.7088f) < 0.001f,
         "consecutive ticks continue the jump and slide without restarting them");
 
     const std::uint8_t idle[2]{};
@@ -2298,6 +2308,49 @@ void GameWorldScoreTest()
         }
     }
     std::cout << "PASS: floor scoring, five-point stage results, loser awakening and reset\n";
+}
+
+void PointPlayerResetTest()
+{
+    for (int stage : {1, 2})
+        for (int scorer : {0, 1})
+        {
+            GameWorld world;
+            if (stage == 2)
+            {
+                GameWorldTestAccess::FinishFirstStage(world, 1);
+                world.Reset(2, 0);
+            }
+            const std::uint8_t held[2] = {RIGHT | UP, LEFT | ACTION};
+            world.Update(held);
+            GameStatePacket state;
+            world.FillState(state);
+            Check(state.p[0].action == Action::Jump && state.p[1].action == Action::Slide,
+                "score reset starts with players moving in a jump and slide");
+            GameWorldTestAccess::SetBall(world, {scorer == 1 ? 450.0f : 600.0f, 635, 0, 400, 1});
+            world.CheckScore();
+            world.FillState(state);
+            for (int side : {0, 1})
+                Check(state.p[side].x == GameConst::PlayerStartX[side] && state.p[side].y == GameConst::PlayerGroundY &&
+                    state.p[side].action == Action::Idle && state.p[side].frame == 0 &&
+                    state.p[side].evil == (stage == 2 && side == 1),
+                    "every point restores both start positions and idle poses while retaining awakening");
+            Check(GameWorldTestAccess::MotionIsReset(world) &&
+                GameWorldTestAccess::Score(world, scorer) == 1 && state.ball.x == GameConst::ServeX[scorer],
+                "point reset clears jump and slide runtime without erasing the score or scorer serve");
+            world.Update(held);
+            world.FillState(state);
+            Check(state.p[0].y == GameConst::PlayerGroundY && state.p[1].y == GameConst::PlayerGroundY &&
+                state.p[0].action != Action::Jump && state.p[1].action != Action::Slide,
+                "holding old jump and action keys cannot restart the previous round motion");
+            const std::uint8_t idle[2]{};
+            world.Update(idle);
+            world.Update(held);
+            world.FillState(state);
+            Check(state.p[0].action == Action::Jump && state.p[1].action == Action::Slide,
+                "a new jump or slide press works after the point reset");
+        }
+    std::cout << "PASS: both players reset after every point, preserving scores, serve, awakening and key edges\n";
 }
 
 void ClientControlPacketTest()
@@ -2726,6 +2779,16 @@ void GameClientSoundTest()
         send(start);
         Check(player.Receive(PacketType::GAME_START) == NetEventResult::GameStarted &&
             bgmOutput(), "Windows opens the stage BGM output");
+        Check(player.client.StartRendering(player.window), "audio synchronization has a real renderer");
+        GameStatePacket state;
+        state.phase = Phase::Playing;
+        for (int side : {0, 1})
+        {
+            state.p[side].x = GameConst::PlayerStartX[side];
+            state.p[side].y = GameConst::PlayerGroundY;
+        }
+        send(state);
+        WaitUntil([&] { return player.client.OnTimer(); }, "render initial stage state before sound tests");
         WaitUntil([&] {
             MMTIME position{};
             position.wType = TIME_BYTES;
@@ -2760,24 +2823,67 @@ void GameClientSoundTest()
     Check(isPlaying(devices[0]) && isPlaying(devices[2]), "jump and spike are both playing on separate devices");
     Check(sendEffect(EventKind::Hit, 0) == NetEventResult::EffectPlayed &&
         sendEffect(EventKind::Slide, 1) == NetEventResult::EffectPlayed &&
-        sendEffect(EventKind::Score, 0) == NetEventResult::EffectPlayed, "play the remaining three event WAVs");
+        sendEffect(EventKind::Score, 0) == NetEventResult::EffectQueued, "queue score audio until its frame is ready");
+    Check(GameClientTestAccess::EffectDevices(player.client)[4] == 0 && player.client.OnTimer() &&
+        GameClientTestAccess::EffectDevices(player.client)[4] == 0,
+        "score audio cannot start before the matching SCORE packet");
+    ScorePacket score;
+    score.scorer = 0;
+    score.score[0] = 1;
+    send(score);
+    Check(player.Receive(PacketType::SCORE) == NetEventResult::ScoreUpdated &&
+        GameClientTestAccess::EffectDevices(player.client)[4] == 0 && player.client.OnTimer() &&
+        isPlaying(GameClientTestAccess::EffectDevices(player.client)[4]) &&
+        !GameClientTestAccess::ScoreSoundPending(player.client),
+        "ordinary point audio starts once, after its updated scoreboard is rendered");
     Check(sendEffect(EventKind::Jump, 1) == NetEventResult::EffectPlayed &&
         GameClientTestAccess::EffectDevices(player.client)[0] == devices[0], "repeated events reuse the open clip");
 
+    // Stop the earlier point clip so it cannot hide an early final-point playback.
+    const auto scoreDevice = GameClientTestAccess::EffectDevices(player.client)[4];
+    Check(mciSendCommandW(scoreDevice, MCI_STOP, MCI_WAIT, 0) == 0, "finish earlier point sound");
+    Check(sendEffect(EventKind::Score, 0) == NetEventResult::EffectQueued, "queue the stage-winning point");
+    score.score[0] = GameConst::WinningScore;
+    send(score);
+    player.Receive(PacketType::SCORE);
+    Check(player.client.OnTimer() && !isPlaying(scoreDevice) &&
+        GameClientTestAccess::ScoreSoundPending(player.client),
+        "winning-point sound waits for the result screen instead of the old match frame");
     StageOverPacket ended;
     ended.winner = 0;
     send(ended);
     Check(player.Receive(PacketType::STAGE_OVER) == NetEventResult::StageEnded &&
         sendEffect(EventKind::Hit, 0) == NetEventResult::Ignored, "ignore match sounds during the stage result");
     Check(!bgmOutput(), "the stage result stops BGM");
+    Check(!isPlaying(scoreDevice) && player.client.OnTimer() && isPlaying(scoreDevice) &&
+        !GameClientTestAccess::ScoreSoundPending(player.client),
+        "stage-ending sound starts only after drawing the stage result");
     startStage(2);
     Check(GameClientTestAccess::BgmLength(player.client) != firstTrackLength, "stage two uses a different track");
+    Check(mciSendCommandW(scoreDevice, MCI_STOP, MCI_WAIT, 0) == 0, "finish stage result sound");
+    Check(sendEffect(EventKind::Score, 0) == NetEventResult::EffectQueued, "queue the match-winning point");
+    send(score);
+    player.Receive(PacketType::SCORE);
+    Check(player.client.OnTimer() && !isPlaying(scoreDevice), "final-point sound waits while still playing");
+    ended.stage = 2;
+    send(ended);
+    player.Receive(PacketType::STAGE_OVER);
+    Check(player.client.OnTimer() && !isPlaying(scoreDevice),
+        "the intermediate stage notice cannot start the final-result sound");
+    GameOverPacket normalEnd;
+    normalEnd.winner = 0;
+    send(normalEnd);
+    Check(player.Receive(PacketType::GAME_OVER) == NetEventResult::GameEnded &&
+        GameClientTestAccess::EffectDevices(player.client)[4] == 0 &&
+        player.client.OnTimer() && isPlaying(GameClientTestAccess::EffectDevices(player.client)[4]),
+        "final-result sound starts after the final WINNER or LOSER frame is drawn");
     const auto openDevices = GameClientTestAccess::EffectDevices(player.client);
     player.client.Disconnect();
     Check(!bgmOutput(), "leaving stops stage two BGM");
     closesocket(std::exchange(peer.value, INVALID_SOCKET));
     for (const UINT device : openDevices)
     {
+        if (device == 0) continue; // Result entry already closed the match effect devices.
         MCI_STATUS_PARMS status{};
         status.dwItem = MCI_STATUS_MODE;
         Check(device != 0 && mciSendCommandW(device, MCI_STATUS, MCI_STATUS_ITEM | MCI_WAIT,
@@ -2804,6 +2910,38 @@ void GameClientSoundTest()
         "the online timer stops BGM after losing the connection");
     std::cout << "PASS: TCP event audio, simultaneous playback, repeated effects and cleanup\n";
     std::cout << "PASS: TCP stage BGM start, switch, result, leave, forfeit and connection loss\n";
+    std::cout << "PASS: score and stage-ending sounds wait for their scoreboard and result frames\n";
+}
+
+void ChatPanelScrollTest()
+{
+    HiddenChatPlayer player;
+    const HWND history = GetDlgItem(player.window, ChatPanel::History);
+    SetWindowTextW(history, L"line 1\r\nline 2\r\nline 3\r\nline 4\r\nline 5\r\nline 6\r\nline 7\r\nline 8");
+    SendMessageW(history, EM_SETSEL, 0, 0);
+    SendMessageW(history, EM_LINESCROLL, 0, 4);
+    Check(SendMessageW(history, EM_GETLINECOUNT, 0, 0) == 8 &&
+        SendMessageW(history, EM_GETFIRSTVISIBLELINE, 0, 0) > 0,
+        "native chat history scrolls past three lines");
+    const HDC paintDC = CreateCompatibleDC(nullptr);
+    Check(paintDC != nullptr, "create chat paint verification DC");
+    for (int id : {ChatPanel::History, ChatPanel::Input, ChatPanel::Hint})
+    {
+        SetBkMode(paintDC, TRANSPARENT);
+        SetBkColor(paintDC, RGB(255, 0, 255));
+        const int background = id == ChatPanel::Hint ? COLOR_BTNFACE : COLOR_WINDOW;
+        Check(player.panel.PaintControl(paintDC, GetDlgItem(player.window, id)) == GetSysColorBrush(background) &&
+            GetBkMode(paintDC) == OPAQUE && GetBkColor(paintDC) == GetSysColor(background),
+            "chat scrolling and selection repaint glyph backgrounds opaquely with the matching brush");
+    }
+    Check(!player.panel.PaintControl(paintDC, GetDlgItem(player.window, ChatPanel::SendButton)),
+        "chat paint handling leaves unrelated controls to their own painter");
+    DeleteDC(paintDC);
+    SendMessageW(history, EM_SETSEL, 0, -1);
+    SendMessageW(history, EM_LINESCROLL, 0, -100);
+    Check(SendMessageW(history, EM_GETFIRSTVISIBLELINE, 0, 0) == 0,
+        "selected multiline history scrolls back to the first line");
+    std::cout << "PASS: multiline chat scrolling and selection use opaque text backgrounds\n";
 }
 
 void ChatPanelLayoutTest()
@@ -4472,6 +4610,20 @@ void LinkScaffolds()
 int main(int argc, char** argv)
 {
     std::cout << std::unitbuf;
+    if (argc == 2 && std::strcmp(argv[1], "--playability-check") == 0)
+    {
+        try
+        {
+            GameWorldScoreTest(); PointPlayerResetTest(); ChatPanelScrollTest();
+            HorizontalMovementTest(); JumpTest(); SlideTest();
+            BallGravityTest(); BallWallTest(); BallNetTest(); BallPlayerHitTest();
+            BallWallAndHeadTest(); BallPlayerWorldTest(); AwakenedPlayerPhysicsTest();
+            StageResetTest(); GameWorldTickTest();
+            std::cout << "ALL PLAYABILITY CHECKS PASSED\n";
+        }
+        catch (const std::exception& error) { std::cerr << "FAIL: " << error.what() << '\n'; return 1; }
+        return 0;
+    }
     if (argc == 2 && std::strcmp(argv[1], "--audio-check") == 0)
     {
         WSADATA data{};
@@ -4488,10 +4640,10 @@ int main(int argc, char** argv)
     }
     try
     {
-        GameWorldScoreTest();
+        GameWorldScoreTest(); PointPlayerResetTest();
         GameWorldEventsTest();
         GameClientSceneTest(); RendererInitializationTest(); RendererFrameTest(); StageBackgroundRenderTest(); CloudAnimationRenderTest(); AwakeningWarningRenderTest(); FinalResultRenderTest();
-        ChatPanelLayoutTest();
+        ChatPanelLayoutTest(); ChatPanelScrollTest();
         ServerConnectTest(); ServerAcceptTest();
     }
     catch (const std::exception& error)

@@ -73,6 +73,20 @@ void ChatPanel::Show(bool visible)
 
 void ChatPanel::SetHint(const wchar_t* text) const { SetDlgItemTextW(window_, Hint, text); }
 
+HBRUSH ChatPanel::PaintControl(HDC dc, HWND control) const
+{
+    if (!window_ || !control || GetParent(control) != window_) return nullptr;
+    const int id = GetDlgCtrlID(control);
+    if (id != History && id != Input && id != Hint) return nullptr;
+    const int background = id == Hint ? COLOR_BTNFACE : COLOR_WINDOW;
+    SetTextColor(dc, GetSysColor(COLOR_WINDOWTEXT));
+    SetBkColor(dc, GetSysColor(background));
+    // Read-only EDIT controls use WM_CTLCOLORSTATIC. Transparent text leaves
+    // previous glyphs behind when the native edit scrolls a selection.
+    SetBkMode(dc, OPAQUE);
+    return GetSysColorBrush(background);
+}
+
 void ChatPanel::Cancel(GameClient& client)
 {
     client.EndChat();

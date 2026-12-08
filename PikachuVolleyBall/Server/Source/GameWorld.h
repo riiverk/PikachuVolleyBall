@@ -42,6 +42,7 @@ private:
 
     void UpdateBall(const PlayerState (&previousPlayers)[GameConst::PlayerCount]);
     void StartSlides();
+    void ResetPlayers();
     void UpdatePlayers(const PlayerState (&previousPlayers)[GameConst::PlayerCount]);
     static void UpdatePlayerFrame(PlayerState& player, PlayerRuntime& runtime, const PlayerState& previous);
     GameStatePacket state_{};

@@ -16,7 +16,7 @@ inline void ResetBallForServe(BallState& ball, int serveSide)
 
 inline void MoveBallWithGravity(BallState& ball)
 {
-    // Match the original game's order and time scale: gravity, then position.
+    // Apply gravity before movement, using the shared, tuned ball pace.
     ball.vy += GameConst::BallGravity * GameConst::TickSeconds;
     ball.x += ball.vx * GameConst::TickSeconds * GameConst::BallTimeScale;
     ball.y += ball.vy * GameConst::TickSeconds * GameConst::BallTimeScale;
