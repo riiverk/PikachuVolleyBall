@@ -114,6 +114,7 @@ void Server::AcceptLoop()
             SetError(WSAGetLastError());
             break;
         }
+        rooms_.RemoveFinishedRooms();
         RemoveFinishedClients();
         if (ready == 0 || IsStopping()) continue;
         sockaddr_in clientaddr{};
@@ -285,6 +286,7 @@ void Server::SetError(int error)
 bool Server::HasClientSlot()
 {
     if (GetClientCount() < static_cast<std::size_t>(MAX_CLIENTS)) return true;
+    rooms_.RemoveFinishedRooms();
     RemoveFinishedClients();
     return GetClientCount() < static_cast<std::size_t>(MAX_CLIENTS);
 }

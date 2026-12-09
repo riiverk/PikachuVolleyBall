@@ -26,8 +26,18 @@ void RoomManager::Clear()
 int RoomManager::FindRoom(int roomNo) const
 {
     for (int i = 0; i < roomCount_; ++i)
-        if (roomNos_[i] == roomNo) return i;
+        if (roomNos_[i] == roomNo && !rooms_[i]->AllLeft()) return i;
     return -1;
+}
+
+static bool PlayersFinished(const Room* room)
+{
+    for (int i = 0; i < GameConst::PlayerCount; ++i)
+    {
+        ClientSession* player = room->GetPlayer(i);
+        if (player != nullptr && !player->WaitForFinish(0)) return false;
+    }
+    return true;
 }
 
 Room* RoomManager::JoinRoom(int roomNo, ClientSession* s, int& outIdx, std::uint8_t& outResult)
@@ -94,38 +104,42 @@ void RoomManager::RemoveRoom(int roomNo)
     std::printf("[rooms] removed room %d, %d left\n", roomNo, remaining);
 }
 
-bool RoomManager::RemoveIfEmpty(Room* room)
+int RoomManager::RemoveFinishedRooms()
 {
-    if (room == nullptr) return false;
-
-    Room* removed = nullptr;
-    int removedNo = 0;
-    int remaining = 0;
+    Room* removed[MAX_ROOMS]{};
+    int removedNos[MAX_ROOMS]{};
+    int removedCount = 0;
     EnterCriticalSection(&csRooms_);
-    for (int i = 0; i < roomCount_; ++i)
+    int i = 0;
+    while (i < roomCount_)
     {
-        if (rooms_[i] != room) continue;
-        if (!room->AllLeft()) break;
-        removed = rooms_[i];
-        removedNo = roomNos_[i];
-        rooms_[i] = rooms_[roomCount_ - 1];
-        roomNos_[i] = roomNos_[roomCount_ - 1];
-        rooms_[roomCount_ - 1] = nullptr;
-        --roomCount_;
-        break;
+        Room* room = rooms_[i];
+        if (room->AllLeft() && PlayersFinished(room))
+        {
+            removed[removedCount] = room;
+            removedNos[removedCount++] = roomNos_[i];
+            rooms_[i] = rooms_[roomCount_ - 1];
+            roomNos_[i] = roomNos_[roomCount_ - 1];
+            rooms_[roomCount_ - 1] = nullptr;
+            --roomCount_;
+            continue;
+        }
+        ++i;
     }
-    remaining = roomCount_;
+    const int remaining = roomCount_;
     LeaveCriticalSection(&csRooms_);
-    if (removed == nullptr) return false;
-    
-    ClientSession* players[GameConst::PlayerCount]{};
-    for (int i = 0; i < GameConst::PlayerCount; ++i)
-        players[i] = removed->GetPlayer(i);
-    delete removed;
-    for (ClientSession* player : players)
-        if (player != nullptr) player->ClearRoom();
-    std::printf("[rooms] removed room %d, %d left\n", removedNo, remaining);
-    return true;
+
+    for (int k = 0; k < removedCount; ++k)
+    {
+        ClientSession* players[GameConst::PlayerCount]{};
+        for (int p = 0; p < GameConst::PlayerCount; ++p)
+            players[p] = removed[k]->GetPlayer(p);
+        delete removed[k];
+        for (ClientSession* player : players)
+            if (player != nullptr) player->ClearRoom();
+        std::printf("[rooms] removed room %d, %d left\n", removedNos[k], remaining);
+    }
+    return removedCount;
 }
 
 std::size_t RoomManager::GetRoomCount() const

@@ -2432,7 +2432,8 @@ void ClientLeaveRoomTest()
     Check(session.Start() && client.SendJoinRoom(26, "leaver"), "join a real server-side waiting room");
     WaitUntil([&] { return session.GetReceivedCount() == 1 && rooms.GetRoomCount() == 1; }, "the waiting room is created");
     client.Disconnect();
-    Check(session.WaitForFinish(2000) && session.GetReceivedCount() == 2 && session.GetLastError() == 0 &&
+    Check(session.WaitForFinish(2000) && rooms.RemoveFinishedRooms() == 1 &&
+        session.GetReceivedCount() == 2 && session.GetLastError() == 0 &&
         rooms.GetRoomCount() == 0 && !session.IsInRoom(),
         "LEAVE is dispatched before EOF and removes the empty waiting room");
     std::cout << "PASS: client Disconnect sends LEAVE to the real session and removes its waiting room\n";

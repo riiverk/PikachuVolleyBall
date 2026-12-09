@@ -84,20 +84,11 @@ DWORD WINAPI Room::RoomThread(LPVOID arg)
     Room* room = static_cast<Room*>(arg);
     if (room == nullptr) return 1;
 
-    EnterCriticalSection(&room->csInput_);
-    room->threadId_ = GetCurrentThreadId();
-    LeaveCriticalSection(&room->csInput_);
-
     std::uint8_t inputs[2]{};
     int serve = 0;
 
     for (int stage = 1; stage <= GameConst::StageCount; ++stage)
     {
-        if (InterlockedCompareExchange(&room->quitFlag_, 0, 0))
-        {
-            room->EndByQuit();
-            return 0;
-        }
         room->stage_ = stage;
         room->world_.Reset(stage, serve);
 		std::printf("[room %d] stage %d start, serve = %dP\n", room->roomNo_, stage, serve + 1);
@@ -335,13 +326,6 @@ bool Room::AllLeft()
     return all;
 }
 
-bool Room::IsRoomThread()
-{
-    EnterCriticalSection(&csInput_);
-    const bool same = (threadId_ == GetCurrentThreadId());
-    LeaveCriticalSection(&csInput_);
-    return same;
-}
 void Room::EndByQuit()
 {
     EnterCriticalSection(&csInput_);

@@ -279,7 +279,7 @@ void ClientSession::ProcessPacket(char* buf)
         std::memcpy(nickname_, packet.nickname, MAX_NICK);
         LeaveCriticalSection(&stateLock_);
         reply.myIndex = static_cast<std::uint8_t>(seat);
-        if (!SendPacket(reinterpret_cast<const char*>(&reply), sizeof(reply))) break;
+        SendPacket(reinterpret_cast<const char*>(&reply), sizeof(reply));
         if (!joined->ConfirmJoin(seat))
         {
             ClientSession* other = joined->GetPlayer(1 - seat);
@@ -394,9 +394,5 @@ void ClientSession::Disconnect()
     const int index = playerIndex_;
     LeaveCriticalSection(&stateLock_);
     CloseSocket();
-    if (room == nullptr) return;
-    const bool onRoomThread = room->IsRoomThread();
-    room->OnPlayerLeave(index);
-    if (onRoomThread || rooms_ == nullptr)return;
-    rooms_->RemoveIfEmpty(room);
+    if (room != nullptr) room->OnPlayerLeave(index);
 }
